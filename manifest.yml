@@ -1,0 +1,19 @@
+modules:
+  jira:projectPage:
+    - key: disclosure-pack-hello-world-project-page
+      resource: main
+      resolver:
+        function: resolver
+      title: disclosure_pack
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: static/hello-world/build
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/6a8b5316-6205-4309-a42e-ab4818f295da

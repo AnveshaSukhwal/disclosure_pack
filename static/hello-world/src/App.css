@@ -82,3 +82,24 @@ hr {
 small {
   color: #626f86;
 }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 20px;
+}
+
+th,
+td {
+  padding: 12px;
+  border-bottom: 1px solid #dcdfe4;
+  text-align: left;
+}
+
+th {
+  color: #44546f;
+  font-size: 14px;
+}
+
+td {
+  font-size: 14px;
+}

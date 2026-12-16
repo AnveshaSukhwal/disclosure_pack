@@ -3,8 +3,35 @@ import './App.css';
 
 const screens = ['Dashboard', 'Evidence', 'Gaps', 'Holds', 'Bundle'];
 
+// Fictional data used until the team agrees on shared fixtures.
+const releases = {
+  '2.4': {
+    evidence: {
+      'Design and architecture': 12,
+      'Testing and verification': 28,
+      'Known defects': 18,
+      'Other evidence': 14,
+    },
+    gaps: { High: 1, Medium: 2, Low: 0 },
+    activeHolds: 1,
+  },
+  '2.3': {
+    evidence: {
+      'Design and architecture': 8,
+      'Testing and verification': 20,
+      'Known defects': 10,
+      'Other evidence': 12,
+    },
+    gaps: { High: 0, Medium: 1, Low: 1 },
+    activeHolds: 0,
+  },
+};
+
 function App() {
   const [activeScreen, setActiveScreen] = useState('Dashboard');
+  const [selectedRelease, setSelectedRelease] = useState('2.4');
+
+  const currentRelease = releases[selectedRelease];
 
   return (
     <div>
@@ -24,58 +51,186 @@ function App() {
         ))}
       </nav>
 
-      <hr />
-
       {activeScreen === 'Dashboard' && (
         <main>
           <h2>Release overview</h2>
-          <p><strong>Release:</strong> v2.4</p>
-          <p><strong>Evidence items:</strong> 72</p>
-          <p><strong>Open gaps:</strong> 3</p>
-          <p><strong>Active holds:</strong> 1</p>
 
-          <h3>Priority gaps</h3>
+          <label htmlFor="release-select">
+            <strong>Release: </strong>
+          </label>
+          <select
+            id="release-select"
+            value={selectedRelease}
+            onChange={(event) => setSelectedRelease(event.target.value)}
+          >
+            {Object.keys(releases).map((version) => (
+              <option key={version} value={version}>
+                v{version}
+              </option>
+            ))}
+          </select>
+
+          {currentRelease.activeHolds > 0 ? (
+            <p>
+              <strong>Snapshot hold active.</strong> A hold preserves a
+              snapshot but does not prevent deletion of the original issue.
+            </p>
+          ) : (
+            <p>No active holds for this release.</p>
+          )}
+
+          <h3>Evidence by category</h3>
           <ul>
-            <li>High: Risk acceptance not found for MED-142</li>
-            <li>Medium: Test evidence missing for MED-167</li>
-            <li>Medium: Architecture document not linked</li>
+            {Object.entries(currentRelease.evidence).map(([category, count]) => (
+              <li key={category}>{category}: {count}</li>
+            ))}
+          </ul>
+
+          <h3>Open gaps by severity</h3>
+          <ul>
+            {Object.entries(currentRelease.gaps).map(([severity, count]) => (
+              <li key={severity}>{severity}: {count}</li>
+            ))}
           </ul>
         </main>
       )}
 
-      {activeScreen === 'Evidence' && (
-        <main>
-          <h2>Evidence</h2>
-          <p>The evidence list will appear here.</p>
-        </main>
-      )}
+{activeScreen === 'Evidence' && (
+  <main>
+    <h2>Evidence</h2>
+    <p>Sample records for release v{selectedRelease}.</p>
 
-      {activeScreen === 'Gaps' && (
-        <main>
-          <h2>Gaps</h2>
-          <p>Potential evidence gaps will appear here.</p>
-        </main>
-      )}
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Source</th>
+          <th>Category</th>
+          <th>Classification</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>MED-142: Sensor reading defect</td>
+          <td>Jira</td>
+          <td>Known defects</td>
+          <td>None</td>
+        </tr>
+        <tr>
+          <td>Device architecture overview</td>
+          <td>Confluence</td>
+          <td>Design and architecture</td>
+          <td>Protected, pending counsel</td>
+        </tr>
+        <tr>
+          <td>Release verification results</td>
+          <td>Confluence</td>
+          <td>Testing and verification</td>
+          <td>None</td>
+        </tr>
+      </tbody>
+    </table>
 
-      {activeScreen === 'Holds' && (
-        <main>
-          <h2>Legal holds</h2>
-          <p>
-            A hold preserves a snapshot; it does not prevent deletion
-            of the original Jira issue.
-          </p>
-        </main>
-      )}
+    <p><small>Sample records only; details and filters are coming next.</small></p>
+  </main>
+)}
 
-      {activeScreen === 'Bundle' && (
-        <main>
-          <h2>Disclosure bundle</h2>
-          <p>The bundle preview and generation flow will appear here.</p>
-        </main>
-      )}
+{activeScreen === 'Gaps' && (
+  <main>
+    <h2>Evidence gaps</h2>
+    <p>
+      Review potential gaps in the evidence collected for this release.
+    </p>
 
-      <hr />
-      <p><small>Prototype with fictional data. Readiness tooling, not legal advice.</small></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Severity</th>
+          <th>Potential gap</th>
+          <th>Related evidence</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>High</td>
+          <td>No recorded risk acceptance found for a known defect</td>
+          <td>MED-142</td>
+          <td>Open</td>
+        </tr>
+        <tr>
+          <td>Medium</td>
+          <td>Test evidence not found for completed work</td>
+          <td>MED-167</td>
+          <td>Open</td>
+        </tr>
+        <tr>
+          <td>Medium</td>
+          <td>Architecture document not linked to the release</td>
+          <td>Release v2.4</td>
+          <td>Open</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>
+      <small>
+        Sample gaps only. A gap means the information was not found
+        in the evidence checked.
+      </small>
+    </p>
+  </main>
+)}
+
+ {activeScreen === 'Holds' && (
+  <main>
+    <h2>Legal holds</h2>
+    <p>
+      A hold preserves a snapshot; it does not prevent deletion
+      of the original Jira issue.
+    </p>
+
+    <h3>Sample hold</h3>
+    <p><strong>Name:</strong> Release v2.4 review</p>
+    <p><strong>Scope:</strong> Release v2.4</p>
+    <p><strong>Status:</strong> Active</p>
+
+    <button type="button" disabled>
+      Create hold — coming soon
+    </button>
+
+    <p><small>This is fictional data; no real hold is active.</small></p>
+  </main>
+)}
+
+{activeScreen === 'Bundle' && (
+  <main>
+    <h2>Disclosure bundle</h2>
+    <p>Preview the evidence before generating a bundle for review.</p>
+
+    <h3>Sample preview</h3>
+    <p><strong>Release:</strong> v2.4</p>
+    <p><strong>Evidence items:</strong> 72</p>
+    <p><strong>Open gaps:</strong> 3</p>
+    <p><strong>Active holds:</strong> 1</p>
+
+    <button type="button" disabled>
+      Generate bundle — coming soon
+    </button>
+
+    <p>
+      <small>
+        This is a mock preview. Bundle generation is not connected yet.
+      </small>
+    </p>
+  </main>
+)}
+
+      <p>
+        <small>
+          Prototype with fictional data. Readiness tooling, not legal advice.
+        </small>
+      </p>
     </div>
   );
 }

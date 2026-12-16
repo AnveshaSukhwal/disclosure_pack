@@ -3,6 +3,50 @@ import './App.css';
 
 const screens = ['Dashboard', 'Evidence', 'Gaps', 'Holds', 'Bundle'];
 
+
+// Sample data for the prototype, not real evidence or hashes.
+const evidenceItems = [
+  {
+    id: 'MED-142',
+    release: '2.4',
+    title: 'Sensor reading defect',
+    source: 'Jira',
+    category: 'Known defects',
+    classification: 'None',
+    hash: 'sample-hash-med-142',
+    history: ['Captured on 10 Dec', 'Updated on 12 Dec'],
+  },
+  {
+    id: 'DOC-01',
+    release: '2.4',
+    title: 'Device architecture overview',
+    source: 'Confluence',
+    category: 'Design and architecture',
+    classification: 'Protected, pending counsel',
+    hash: 'sample-hash-doc-01',
+    history: ['Captured on 9 Dec'],
+  },
+  {
+    id: 'DOC-02',
+    release: '2.4',
+    title: 'Release verification results',
+    source: 'Confluence',
+    category: 'Testing and verification',
+    classification: 'None',
+    hash: 'sample-hash-doc-02',
+    history: ['Captured on 11 Dec'],
+  },
+  {
+    id: 'MED-098',
+    release: '2.3',
+    title: 'Battery test results',
+    source: 'Jira',
+    category: 'Testing and verification',
+    classification: 'None',
+    hash: 'sample-hash-med-098',
+    history: ['Captured on 1 Dec'],
+  },
+];
 // Fictional data used until the team agrees on shared fixtures.
 const releases = {
   '2.4': {
@@ -30,9 +74,18 @@ const releases = {
 function App() {
   const [activeScreen, setActiveScreen] = useState('Dashboard');
   const [selectedRelease, setSelectedRelease] = useState('2.4');
-
+  const [sourceFilter, setSourceFilter] = useState('All');
+  const [selectedEvidenceId, setSelectedEvidenceId] = useState(null);
   const currentRelease = releases[selectedRelease];
+  const visibleEvidence = evidenceItems.filter((item) => {
+  const matchesRelease = item.release === selectedRelease;
+  const matchesSource = sourceFilter === 'All' || item.source === sourceFilter;
+  return matchesRelease && matchesSource;
+});
 
+const selectedEvidence = visibleEvidence.find(
+  (item) => item.id === selectedEvidenceId
+);
   return (
     <div>
       <h1>Disclosure Pack</h1>
@@ -100,41 +153,73 @@ function App() {
     <h2>Evidence</h2>
     <p>Sample records for release v{selectedRelease}.</p>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Title</th>
-          <th>Source</th>
-          <th>Category</th>
-          <th>Classification</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>MED-142: Sensor reading defect</td>
-          <td>Jira</td>
-          <td>Known defects</td>
-          <td>None</td>
-        </tr>
-        <tr>
-          <td>Device architecture overview</td>
-          <td>Confluence</td>
-          <td>Design and architecture</td>
-          <td>Protected, pending counsel</td>
-        </tr>
-        <tr>
-          <td>Release verification results</td>
-          <td>Confluence</td>
-          <td>Testing and verification</td>
-          <td>None</td>
-        </tr>
-      </tbody>
-    </table>
+    <label htmlFor="source-filter">Filter by source: </label>
+    <select
+      id="source-filter"
+      value={sourceFilter}
+      onChange={(event) => setSourceFilter(event.target.value)}
+    >
+      <option value="All">All sources</option>
+      <option value="Jira">Jira</option>
+      <option value="Confluence">Confluence</option>
+    </select>
 
-    <p><small>Sample records only; details and filters are coming next.</small></p>
+    {visibleEvidence.length === 0 ? (
+      <p>No sample evidence matches this filter.</p>
+    ) : (
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Source</th>
+            <th>Category</th>
+            <th>Classification</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visibleEvidence.map((item) => (
+            <tr key={item.id}>
+              <td>{item.title}</td>
+              <td>{item.source}</td>
+              <td>{item.category}</td>
+              <td>{item.classification}</td>
+              <td>
+                <button
+                  type="button"
+                  onClick={() => setSelectedEvidenceId(item.id)}
+                >
+                  View details
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+
+    {selectedEvidence && (
+      <section aria-label="Evidence details">
+        <h3>{selectedEvidence.title}</h3>
+        <p><strong>Source ID:</strong> {selectedEvidence.id}</p>
+        <p><strong>Sample hash:</strong> {selectedEvidence.hash}</p>
+
+        <h4>Sample ledger history</h4>
+        <ul>
+          {selectedEvidence.history.map((entry, index) => (
+            <li key={index}>{entry}</li>
+          ))}
+        </ul>
+
+        <button type="button" onClick={() => setSelectedEvidenceId(null)}>
+          Close details
+        </button>
+      </section>
+    )}
+
+    <p><small>All records, hashes and history shown are fictional.</small></p>
   </main>
 )}
-
 {activeScreen === 'Gaps' && (
   <main>
     <h2>Evidence gaps</h2>

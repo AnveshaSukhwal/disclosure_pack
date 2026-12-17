@@ -4,13 +4,42 @@ modules:
       resource: main
       resolver:
         function: resolver
-      title: disclosure_pack
+      title: Disclosure Pack
+  jira:adminPage:
+    - key: disclosure-pack-admin-page
+      resource: main
+      resolver:
+        function: resolver
+      title: Disclosure Pack settings
+  jira:issuePanel:
+    - key: disclosure-pack-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      title: Evidence status
+      icon: resource:main;disclosure-pack-icon.svg
+  confluence:contentBylineItem:
+    - key: disclosure-pack-confluence-byline
+      resource: main
+      resolver:
+        function: resolver
+      title: Disclosure Pack
+      tooltip: View Disclosure Pack evidence tagging
+      icon: resource:main;disclosure-pack-icon.svg
   function:
     - key: resolver
       handler: index.handler
 resources:
   - key: main
     path: static/hello-world/build
+permissions:
+  scopes:
+    - read:jira-work
+    - read:page:confluence
+    # TODO: Confirm whether write:jira-work is needed for Jira issue properties/labels in later phases
+    # TODO: Confirm whether write:page:confluence or read/write:content-property:confluence is needed for Confluence byline tagging
+    # TODO: Confirm whether storage:app is needed once holds, gaps, settings, and bundles persist to Forge Storage
+    # TODO: Confirm whether read:jira-user or manage:jira-configuration is needed for admin settings
 app:
   runtime:
     name: nodejs24.x

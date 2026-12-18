@@ -1,0 +1,60 @@
+[
+  {
+    "request": {
+      "operation": "preview",
+      "params": {
+        "releaseId": "2.4"
+      }
+    },
+    "after": "jira:101 tagged trade secret",
+    "response": [
+      {
+        "id": "confluence:202",
+        "classification": "none",
+        "url": "https://fiction.atlassian.net/wiki/pages/202"
+      },
+      {
+        "id": "jira:101",
+        "classification": "trade secret",
+        "marker": "protected, pending counsel"
+      }
+    ]
+  },
+  {
+    "request": {
+      "operation": "create",
+      "params": {
+        "scope": {
+          "type": "jql",
+          "value": "project = OTHER"
+        },
+        "actor": "Lee",
+        "reason": "Review"
+      }
+    },
+    "throws": {
+      "name": "Error",
+      "message": "Unsupported fixture JQL"
+    }
+  },
+  {
+    "request": {
+      "viewer": "synthetic-release-reviewer",
+      "action": "draftIndex",
+      "params": {
+        "releaseId": "2.4"
+      }
+    },
+    "after": "jira:101 tagged trade secret",
+    "response": [
+      {
+        "id": "confluence:202",
+        "url": "https://fiction.atlassian.net/wiki/pages/202"
+      },
+      {
+        "id": "jira:101",
+        "marker": "protected, pending counsel"
+      }
+    ]
+  }
+]

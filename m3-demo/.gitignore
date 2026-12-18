@@ -1,0 +1,5 @@
+node_modules/
+.m3/
+.forge/
+.env
+.env.*

@@ -1,0 +1,64 @@
+{
+  "records": [
+    {
+      "source": "jira",
+      "sourceId": "101",
+      "releaseIds": [
+        "2.4"
+      ],
+      "labels": [
+        "pump"
+      ],
+      "title": "Pump pressure regression",
+      "url": "https://fiction.atlassian.net/browse/PUMP-1",
+      "category": "testing and verification",
+      "content": "Bench test passed at 240 kPa."
+    },
+    {
+      "source": "confluence",
+      "sourceId": "202",
+      "releaseIds": [
+        "2.4"
+      ],
+      "labels": [
+        "design"
+      ],
+      "title": "Valve design review",
+      "url": "https://fiction.atlassian.net/wiki/pages/202",
+      "category": "design and architecture",
+      "content": "Design review approved revision C."
+    },
+    {
+      "source": "jira",
+      "sourceId": "303",
+      "releaseIds": [
+        "2.5"
+      ],
+      "labels": [
+        "pump"
+      ],
+      "title": "Calibration follow-up",
+      "url": "https://fiction.atlassian.net/browse/PUMP-3",
+      "category": "change and release history",
+      "content": "Updated calibration interval."
+    }
+  ],
+  "jql": {
+    "labels = pump": [
+      "jira:101",
+      "jira:303"
+    ]
+  },
+  "gaps": [
+    {
+      "releaseId": "2.4",
+      "ruleId": "G1",
+      "severity": "high",
+      "status": "open",
+      "evidenceIds": [
+        "jira:101"
+      ],
+      "rationale": "Approval missing"
+    }
+  ]
+}

@@ -85,8 +85,8 @@ export function createHold(payload) {
   return call('createHold', payload);
 }
 
-export function releaseHold(id) {
-  return call('releaseHold', { id });
+export function releaseHold(id, releaseReason) {
+  return call('releaseHold', { id, releaseReason });
 }
 
 export function getBundles(version) {

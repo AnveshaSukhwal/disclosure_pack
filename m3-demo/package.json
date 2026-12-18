@@ -1,0 +1,20 @@
+{
+  "name": "disclosure-pack-m3-forge-demo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "forge": "forge"
+  },
+  "dependencies": {
+    "@forge/api": "latest",
+    "@forge/kvs": "latest",
+    "@forge/react": "latest",
+    "@forge/bridge": "latest",
+    "@forge/resolver": "latest",
+    "react": "^18.2.0"
+  },
+  "devDependencies": {
+    "@forge/cli": "latest"
+  }
+}

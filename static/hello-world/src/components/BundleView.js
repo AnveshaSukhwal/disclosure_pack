@@ -357,6 +357,7 @@ function BundleView({ initialVersion, demoMode = false }) {
     manifest: 'Manifest (manifest.json)',
     evidenceIndex: 'Evidence index (evidence-index.json)',
     hashList: 'Hash list (hashes.sha256)',
+    ...(state.bundle?.artifacts?.csv ? { csv: 'Ordered index (index.csv)', report: 'Release report (report.txt)' } : {}),
   };
 
   return (
@@ -501,7 +502,7 @@ function BundleView({ initialVersion, demoMode = false }) {
         <div className="dp-stack">
           <div className="dp-notice dp-notice--info" role="status" aria-live="polite">
             <strong>Bundle generated:</strong> {state.bundle.id} (v
-            {state.bundle.release}) — Sample hash{' '}
+            {state.bundle.release}) — Manifest hash{' '}
             <code className="dp-code-inline">{state.bundle.bundleHash}</code>
           </div>
 

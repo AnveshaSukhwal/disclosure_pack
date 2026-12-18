@@ -1,0 +1,414 @@
+{
+  "expand": "renderedFields,names,schema,operations,editmeta,changelog,versionedRepresentations",
+  "id": "10003",
+  "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issue/10003",
+  "key": "SCRUM-4",
+  "changelog": {
+    "startAt": 0,
+    "maxResults": 3,
+    "total": 3,
+    "histories": [
+      {
+        "id": "10017",
+        "author": {
+          "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/user?accountId=712020%3A8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+          "accountId": "712020:8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+          "emailAddress": "debarko.dutta27@gmail.com",
+          "avatarUrls": {
+            "48x48": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+            "24x24": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+            "16x16": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+            "32x32": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png"
+          },
+          "displayName": "Debarko Dutta",
+          "active": true,
+          "timeZone": "Asia/Kolkata",
+          "accountType": "atlassian"
+        },
+        "created": "2026-12-17T22:27:49.981+0530",
+        "items": [
+          {
+            "field": "Link",
+            "fieldtype": "jira",
+            "from": null,
+            "fromString": null,
+            "to": "SCRUM-5",
+            "toString": "This work item relates to SCRUM-5"
+          }
+        ]
+      },
+      {
+        "id": "10014",
+        "author": {
+          "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/user?accountId=712020%3A8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+          "accountId": "712020:8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+          "emailAddress": "debarko.dutta27@gmail.com",
+          "avatarUrls": {
+            "48x48": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+            "24x24": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+            "16x16": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+            "32x32": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png"
+          },
+          "displayName": "Debarko Dutta",
+          "active": true,
+          "timeZone": "Asia/Kolkata",
+          "accountType": "atlassian"
+        },
+        "created": "2026-12-17T22:26:02.820+0530",
+        "items": [
+          {
+            "field": "Fix Version",
+            "fieldtype": "jira",
+            "fieldId": "fixVersions",
+            "from": null,
+            "fromString": null,
+            "to": "10001",
+            "toString": "2.4"
+          }
+        ]
+      },
+      {
+        "id": "10013",
+        "author": {
+          "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/user?accountId=712020%3A8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+          "accountId": "712020:8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+          "emailAddress": "debarko.dutta27@gmail.com",
+          "avatarUrls": {
+            "48x48": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+            "24x24": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+            "16x16": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+            "32x32": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png"
+          },
+          "displayName": "Debarko Dutta",
+          "active": true,
+          "timeZone": "Asia/Kolkata",
+          "accountType": "atlassian"
+        },
+        "created": "2026-12-17T22:25:41.217+0530",
+        "items": [
+          {
+            "field": "IssueParentAssociation",
+            "fieldtype": "jira",
+            "from": null,
+            "fromString": null,
+            "to": "10000",
+            "toString": "SCRUM-1"
+          }
+        ]
+      }
+    ]
+  },
+  "fields": {
+    "statuscategorychangedate": "2026-12-17T22:25:29.094+0530",
+    "issuetype": {
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issuetype/10005",
+      "id": "10005",
+      "description": "",
+      "iconUrl": "https://debarko-forge-dev.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10314?size=medium",
+      "name": "Feature",
+      "subtask": false,
+      "avatarId": 10314,
+      "entityId": "6dde3898-5a2f-4ec3-9bb7-184622c14d22",
+      "hierarchyLevel": 0
+    },
+    "parent": {
+      "id": "10000",
+      "key": "SCRUM-1",
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issue/10000",
+      "fields": {
+        "summary": "Auth & API Hardening",
+        "status": {
+          "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/status/10001",
+          "description": "",
+          "iconUrl": "https://debarko-forge-dev.atlassian.net/images/icons/statuses/generic.png",
+          "name": "To Do",
+          "id": "10001",
+          "statusCategory": {
+            "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/statuscategory/2",
+            "id": 2,
+            "key": "new",
+            "colorName": "blue-gray",
+            "name": "To Do"
+          }
+        },
+        "priority": {
+          "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/priority/3",
+          "iconUrl": "https://debarko-forge-dev.atlassian.net/images/icons/priorities/medium_new.svg",
+          "name": "Medium",
+          "id": "3"
+        },
+        "issuetype": {
+          "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issuetype/10001",
+          "id": "10001",
+          "description": "Epics track collections of related bugs, stories, and tasks.",
+          "iconUrl": "https://debarko-forge-dev.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10307?size=medium",
+          "name": "Epic",
+          "subtask": false,
+          "avatarId": 10307,
+          "entityId": "7c01c45c-93ba-4499-986e-5fb0a523055e",
+          "hierarchyLevel": 1
+        }
+      }
+    },
+    "timespent": null,
+    "project": {
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/project/10000",
+      "id": "10000",
+      "key": "SCRUM",
+      "name": "Forge Spike",
+      "projectTypeKey": "software",
+      "simplified": true,
+      "avatarUrls": {
+        "48x48": "https://debarko-forge-dev.atlassian.net/rest/api/3/universal_avatar/view/type/project/avatar/10402",
+        "24x24": "https://debarko-forge-dev.atlassian.net/rest/api/3/universal_avatar/view/type/project/avatar/10402?size=small",
+        "16x16": "https://debarko-forge-dev.atlassian.net/rest/api/3/universal_avatar/view/type/project/avatar/10402?size=xsmall",
+        "32x32": "https://debarko-forge-dev.atlassian.net/rest/api/3/universal_avatar/view/type/project/avatar/10402?size=medium"
+      }
+    },
+    "fixVersions": [
+      {
+        "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/version/10001",
+        "id": "10001",
+        "description": "",
+        "name": "2.4",
+        "archived": false,
+        "released": false
+      }
+    ],
+    "aggregatetimespent": null,
+    "statusCategory": {
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/statuscategory/2",
+      "id": 2,
+      "key": "new",
+      "colorName": "blue-gray",
+      "name": "To Do"
+    },
+    "resolution": null,
+    "customfield_10027": null,
+    "resolutiondate": null,
+    "workratio": -1,
+    "issuerestriction": {
+      "issuerestrictions": {},
+      "shouldDisplay": true
+    },
+    "watches": {
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issue/SCRUM-4/watchers",
+      "watchCount": 1,
+      "isWatching": true
+    },
+    "lastViewed": "2026-12-17T22:25:40.994+0530",
+    "created": "2026-12-17T22:25:28.827+0530",
+    "customfield_10020": null,
+    "customfield_10021": null,
+    "priority": {
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/priority/3",
+      "iconUrl": "https://debarko-forge-dev.atlassian.net/images/icons/priorities/medium_new.svg",
+      "name": "Medium",
+      "id": "3"
+    },
+    "labels": [],
+    "customfield_10026": null,
+    "customfield_10016": null,
+    "customfield_10017": null,
+    "customfield_10019": "0|i0000e:",
+    "timeestimate": null,
+    "aggregatetimeoriginalestimate": null,
+    "versions": [],
+    "issuelinks": [
+      {
+        "id": "10000",
+        "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issueLink/10000",
+        "type": {
+          "id": "10003",
+          "name": "Relates",
+          "inward": "relates to",
+          "outward": "relates to",
+          "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issueLinkType/10003"
+        },
+        "outwardIssue": {
+          "id": "10004",
+          "key": "SCRUM-5",
+          "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issue/10004",
+          "fields": {
+            "summary": "Verify rate limiting under load",
+            "status": {
+              "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/status/10001",
+              "description": "",
+              "iconUrl": "https://debarko-forge-dev.atlassian.net/images/icons/statuses/generic.png",
+              "name": "To Do",
+              "id": "10001",
+              "statusCategory": {
+                "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/statuscategory/2",
+                "id": 2,
+                "key": "new",
+                "colorName": "blue-gray",
+                "name": "To Do"
+              }
+            },
+            "priority": {
+              "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/priority/3",
+              "iconUrl": "https://debarko-forge-dev.atlassian.net/images/icons/priorities/medium_new.svg",
+              "name": "Medium",
+              "id": "3"
+            },
+            "issuetype": {
+              "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issuetype/10003",
+              "id": "10003",
+              "description": "",
+              "iconUrl": "https://debarko-forge-dev.atlassian.net/rest/api/2/universal_avatar/view/type/issuetype/avatar/10318?size=medium",
+              "name": "Task",
+              "subtask": false,
+              "avatarId": 10318,
+              "entityId": "ec6ce2ec-72ce-4732-a11b-d44dc78971a3",
+              "hierarchyLevel": 0
+            }
+          }
+        }
+      }
+    ],
+    "assignee": null,
+    "updated": "2026-12-17T22:27:49.981+0530",
+    "status": {
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/status/10001",
+      "description": "",
+      "iconUrl": "https://debarko-forge-dev.atlassian.net/images/icons/statuses/generic.png",
+      "name": "To Do",
+      "id": "10001",
+      "statusCategory": {
+        "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/statuscategory/2",
+        "id": 2,
+        "key": "new",
+        "colorName": "blue-gray",
+        "name": "To Do"
+      }
+    },
+    "components": [],
+    "timeoriginalestimate": null,
+    "description": null,
+    "timetracking": {},
+    "customfield_10015": null,
+    "security": null,
+    "attachment": [],
+    "aggregatetimeestimate": null,
+    "summary": "Implement rate limiting on login endpoint",
+    "creator": {
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/user?accountId=712020%3A8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+      "accountId": "712020:8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+      "emailAddress": "debarko.dutta27@gmail.com",
+      "avatarUrls": {
+        "48x48": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+        "24x24": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+        "16x16": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+        "32x32": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png"
+      },
+      "displayName": "Debarko Dutta",
+      "active": true,
+      "timeZone": "Asia/Kolkata",
+      "accountType": "atlassian"
+    },
+    "subtasks": [],
+    "customfield_10041": null,
+    "reporter": {
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/user?accountId=712020%3A8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+      "accountId": "712020:8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+      "emailAddress": "debarko.dutta27@gmail.com",
+      "avatarUrls": {
+        "48x48": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+        "24x24": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+        "16x16": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+        "32x32": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png"
+      },
+      "displayName": "Debarko Dutta",
+      "active": true,
+      "timeZone": "Asia/Kolkata",
+      "accountType": "atlassian"
+    },
+    "aggregateprogress": {
+      "progress": 0,
+      "total": 0
+    },
+    "customfield_10000": "{}",
+    "customfield_10044": null,
+    "customfield_10001": null,
+    "environment": null,
+    "duedate": null,
+    "progress": {
+      "progress": 0,
+      "total": 0
+    },
+    "votes": {
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issue/SCRUM-4/votes",
+      "votes": 0,
+      "hasVoted": false
+    },
+    "comment": {
+      "comments": [
+        {
+          "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issue/10003/comment/10001",
+          "id": "10001",
+          "author": {
+            "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/user?accountId=712020%3A8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+            "accountId": "712020:8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+            "emailAddress": "debarko.dutta27@gmail.com",
+            "avatarUrls": {
+              "48x48": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+              "24x24": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+              "16x16": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+              "32x32": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png"
+            },
+            "displayName": "Debarko Dutta",
+            "active": true,
+            "timeZone": "Asia/Kolkata",
+            "accountType": "atlassian"
+          },
+          "body": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Target: 100 req/min per IP."
+                  }
+                ],
+                "attrs": {
+                  "localId": "e8c3f3423842"
+                }
+              }
+            ]
+          },
+          "updateAuthor": {
+            "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/user?accountId=712020%3A8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+            "accountId": "712020:8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+            "emailAddress": "debarko.dutta27@gmail.com",
+            "avatarUrls": {
+              "48x48": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+              "24x24": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+              "16x16": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png",
+              "32x32": "https://secure.gravatar.com/avatar/1ab2457c11ffa5d741dd0aaa1ee9273b?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2FDD-4.png"
+            },
+            "displayName": "Debarko Dutta",
+            "active": true,
+            "timeZone": "Asia/Kolkata",
+            "accountType": "atlassian"
+          },
+          "created": "2026-12-17T22:25:57.927+0530",
+          "updated": "2026-12-17T22:25:57.927+0530",
+          "jsdPublic": true
+        }
+      ],
+      "self": "https://debarko-forge-dev.atlassian.net/rest/api/3/issue/10003/comment",
+      "maxResults": 1,
+      "total": 1,
+      "startAt": 0
+    },
+    "worklog": {
+      "startAt": 0,
+      "maxResults": 20,
+      "total": 0,
+      "worklogs": []
+    }
+  }
+}

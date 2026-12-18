@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "number": 2,
+      "message": "",
+      "minorEdit": false,
+      "authorId": "712020:8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+      "createdAt": "2026-12-17T17:03:39.105Z",
+      "page": {
+        "body": {},
+        "title": "Release Notes 2.4",
+        "id": "786433"
+      }
+    },
+    {
+      "number": 1,
+      "message": "",
+      "minorEdit": false,
+      "authorId": "712020:8f15b539-377e-43b5-bbbf-1f8d4029b94f",
+      "createdAt": "2026-12-17T17:03:09.720Z",
+      "page": {
+        "body": {},
+        "title": "Release Notes 2.4",
+        "id": "786433"
+      }
+    }
+  ],
+  "_links": {
+    "base": "https://debarko-forge-dev.atlassian.net/wiki"
+  }
+}

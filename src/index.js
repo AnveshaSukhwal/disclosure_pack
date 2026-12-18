@@ -1,4 +1,5 @@
 import Resolver from '@forge/resolver';
+import { classificationCode, createFixtureControls, publicEvidence } from './m3.js';
 import {
   EVIDENCE_CATEGORIES,
   SLA_BOUNDS,
@@ -57,42 +58,11 @@ function computeReleaseStats(version) {
   };
 }
 
-function buildBundleArtifacts(version, releaseEvidence, openGapsCount, activeHoldsCount, expectedHashes = {}) {
-  const manifestObj = {
-    schema: 'disclosure-pack-sample/v1',
-    release: `v${version}`,
-    generatedAt: new Date().toISOString(),
-    counts: {
-      evidenceItems: releaseEvidence.length,
-      openGaps: openGapsCount,
-      activeHolds: activeHoldsCount,
-    },
-    disclaimer: 'Readiness tooling, not legal advice.',
-    isSample: true,
-  };
+const controls = createFixtureControls({ evidenceItems, holds, gaps });
 
-  const evidenceIndexObj = releaseEvidence.map((item) => ({
-    id: item.id,
-    title: item.title,
-    source: item.source,
-    category: item.category,
-    classification: item.classification,
-    status: item.status,
-    hash: item.hash,
-  }));
-
-  const hashListText = releaseEvidence
-    .map((item) => {
-      const recorded = expectedHashes[item.id] || item.hash || 'MISSING_HASH';
-      return `${recorded}  ${item.id}  ${item.title}`;
-    })
-    .join('\n');
-
-  return {
-    manifest: JSON.stringify(manifestObj, null, 2),
-    evidenceIndex: JSON.stringify(evidenceIndexObj, null, 2),
-    hashList: hashListText,
-  };
+function actor(context) {
+  if (!context?.accountId) throw new Error('Authenticated actor required.');
+  return context.accountId;
 }
 
 function buildIssueStatus(issueKey) {
@@ -167,12 +137,13 @@ resolver.define('getEvidence', ({ payload }) => {
     const matchesSource = source === 'All' || item.source === source;
     const matchesCategory = category === 'All' || item.category === category;
     return matchesRelease && matchesSource && matchesCategory;
-  });
+  }).map(publicEvidence);
 });
 
 resolver.define('getEvidenceDetail', ({ payload }) => {
   const id = payload && payload.id;
-  return evidenceItems.find((item) => item.id === id) || null;
+  const item = evidenceItems.find(record => record.id === id);
+  return item ? publicEvidence(item) : null;
 });
 
 resolver.define('getGaps', ({ payload }) => {
@@ -246,168 +217,52 @@ resolver.define('getHolds', ({ payload }) => {
     .map((hold) => ({ ...hold }));
 });
 
-resolver.define('createHold', ({ payload }) => {
-  const name = payload && payload.name ? String(payload.name).trim() : '';
-  const release = payload && payload.release ? String(payload.release).trim() : '';
-  const reason = payload && payload.reason ? String(payload.reason).trim() : '';
-
-  if (!name) {
-    throw new Error('Hold name is required.');
-  }
-  if (!release || !findRelease(release)) {
-    throw new Error('Select a valid release for the hold scope.');
-  }
-  if (reason.length < 10) {
-    throw new Error('Hold reason must be at least 10 characters.');
-  }
-
-  const newHold = {
-    id: `HOLD-${String(holds.length + 1).padStart(2, '0')}`,
-    name,
-    scope: `Release v${release}`,
-    scopeType: 'release',
-    release,
-    query: '',
-    reason,
-    status: 'Active',
-    createdAt: new Date().toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }),
-    releasedAt: null,
-    note: 'A hold preserves a snapshot; it does not prevent deletion of the original Jira issue.',
-    isSample: true,
-  };
-
-  holds.unshift(newHold);
-  return { ...newHold };
-});
-
-resolver.define('releaseHold', ({ payload }) => {
-  const id = payload && payload.id ? String(payload.id).trim() : '';
-  const hold = holds.find((item) => item.id === id);
-  if (!hold) {
-    throw new Error('Hold not found in the evidence checked.');
-  }
-  hold.status = 'Released';
-  hold.releasedAt = new Date().toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
+resolver.define('createHold', ({ payload, context }) => {
+  const release = findRelease(payload.release);
+  if (!release) throw new Error('Select a valid release.');
+  const hold = controls.createHold({
+    name: payload.name, reason: payload.reason, actor: actor(context),
+    scope: { type: 'release', releaseId: 'rel-' + release.version }
   });
-  return { ...hold };
+  const row = { ...hold, release: release.version, status: 'Active', scopeType: 'release',
+    scope: 'Release v' + release.version, note: hold.limitationNotice };
+  holds.unshift(row);
+  return { ...row };
 });
+
+resolver.define('releaseHold', ({ payload, context }) => controls.releaseHold({
+  holdId: payload.id, actor: actor(context), releaseReason: payload.releaseReason
+}));
 
 resolver.define('getBundles', ({ payload }) => {
   const version = payload && payload.version;
-  if (!version) {
-    return bundles.map((b) => ({ ...b }));
-  }
   return bundles
-    .filter((b) => b.release === version)
-    .map((b) => ({ ...b }));
+    .filter(bundle => !version || bundle.release === version)
+    .map(bundle => {
+      const rows = JSON.parse(bundle.artifacts?.evidenceIndex || '[]');
+      const stale = rows.some(row => {
+        const current = evidenceItems.find(item => item.id === row.id);
+        return !current || classificationCode(current.classification) !== classificationCode(row.classification);
+      });
+      return stale ? { ...bundle, artifacts: null, requiresRegeneration: true } : { ...bundle };
+    });
 });
 
-resolver.define('generateBundle', ({ payload }) => {
-  const version = (payload && payload.version) || releases[0].version;
-  const release = findRelease(version);
-  if (!release) {
-    throw new Error('Selected release was not found.');
-  }
-
-  const releaseEvidence = evidenceItems.filter((item) => item.release === release.version);
-  const stats = computeReleaseStats(release.version);
-  const existing = bundles.find((b) => b.release === release.version);
-  const expectedHashes = (existing && existing.expectedHashes) ||
-    (release.version === '2.4' ? { 'BIT-204': 'sample-hash-bit-204-original' } : {});
-
-  const generatedBundle = {
-    id: `BUNDLE-${release.version}-SAMPLE`,
-    release: release.version,
-    status: 'Generated (sample)',
-    evidenceCount: stats.totalEvidence,
-    openGapsCount: stats.openGaps,
-    activeHoldsCount: stats.activeHolds,
-    bundleHash: `sample-bundle-hash-${release.version.replace('.', '-')}`,
-    generatedAt: new Date().toISOString(),
-    expectedHashes,
-    artifacts: buildBundleArtifacts(
-      release.version,
-      releaseEvidence,
-      stats.openGaps,
-      stats.activeHolds,
-      expectedHashes
-    ),
-    isSample: true,
-  };
-
-  const existingIndex = bundles.findIndex((b) => b.release === release.version);
-  if (existingIndex >= 0) {
-    bundles[existingIndex] = generatedBundle;
-  } else {
-    bundles.push(generatedBundle);
-  }
-
-  return { ...generatedBundle };
+resolver.define('generateBundle', ({ payload, context }) => {
+  const release = findRelease(payload.version);
+  if (!release) throw new Error('Select a valid release.');
+  const bundle = controls.generate(release.version, actor(context), payload.holdId);
+  bundles.unshift(bundle);
+  return bundle;
 });
 
 resolver.define('verifyBundle', ({ payload }) => {
-  const id = (payload && payload.id) || 'BUNDLE-2.4-SAMPLE';
-  const bundle = bundles.find((b) => b.id === id) || bundles[0];
-  const version = bundle ? bundle.release : releases[0].version;
-  const releaseEvidence = evidenceItems.filter((item) => item.release === version);
-  const expectedHashes = (bundle && bundle.expectedHashes) || {};
-
-  const items = releaseEvidence.map((item) => {
-    const expectedHash = expectedHashes[item.id] || item.hash;
-    if (!item.hash) {
-      return {
-        id: item.id,
-        title: item.title,
-        passed: false,
-        status: 'fail',
-        expectedHash: 'None recorded',
-        actualHash: 'Not found in the evidence checked',
-        detail: 'Cryptographic hash not found in the evidence checked.',
-      };
-    }
-    if (expectedHash !== item.hash) {
-      return {
-        id: item.id,
-        title: item.title,
-        passed: false,
-        status: 'fail',
-        expectedHash,
-        actualHash: item.hash,
-        detail: 'Hash mismatch: item appears modified after bundle capture.',
-      };
-    }
-    return {
-      id: item.id,
-      title: item.title,
-      passed: true,
-      status: 'pass',
-      expectedHash,
-      actualHash: item.hash,
-      detail: 'Sample hash matched bundle manifest.',
-    };
-  });
-
-  const allPassed = items.length > 0 && items.every((item) => item.passed);
-
-  return {
-    id,
-    release: version,
-    verified: allPassed,
-    checkedAt: new Date().toISOString(),
-    bundleHash: bundle ? bundle.bundleHash : `sample-bundle-hash-${version}`,
-    items,
-    note: allPassed
-      ? 'All checked evidence hashes matched the sample bundle manifest.'
-      : 'One or more evidence items failed verification (tampered or missing hash).',
-    isSample: true,
-  };
+  const result = controls.verifyBundleIntegrity(payload.id);
+  const bundle = bundles.find(item => item.id === payload.id);
+  return { ...result, id: result.bundleId, release: bundle.release, bundleHash: bundle.bundleHash,
+    note: result.verified ? 'Stored fixture snapshots match the manifest.' : 'Snapshot integrity check failed.',
+    isSample: true, items: result.items.map(item => ({ ...item, id: item.evidenceId,
+      title: item.evidenceId, status: item.passed ? 'pass' : 'fail' })) };
 });
 
 resolver.define('getIssueEvidenceStatus', ({ payload }) => {
@@ -415,7 +270,7 @@ resolver.define('getIssueEvidenceStatus', ({ payload }) => {
   return buildIssueStatus(issueKey);
 });
 
-resolver.define('updateIssueClassification', ({ payload }) => {
+resolver.define('updateIssueClassification', ({ payload, context }) => {
   const issueKey = payload && payload.issueKey;
   const classification = payload && payload.classification;
 
@@ -428,6 +283,7 @@ resolver.define('updateIssueClassification', ({ payload }) => {
 
   const matched = evidenceItems.find((item) => item.id === issueKey);
   if (matched) {
+    controls.classifyEvidence({ evidenceId: issueKey, classification: classificationCode(classification), actor: actor(context) });
     matched.classification = classification;
   } else {
     issueClassificationOverrides[issueKey] = classification;
@@ -453,7 +309,7 @@ resolver.define('getPageTags', ({ payload }) => {
   };
 });
 
-resolver.define('savePageTags', ({ payload }) => {
+resolver.define('savePageTags', ({ payload, context }) => {
   const contentId = payload && payload.contentId ? String(payload.contentId).trim() : '';
   const spaceKey = payload && payload.spaceKey ? String(payload.spaceKey).trim() : 'ENG';
   const classification = payload && payload.classification ? String(payload.classification).trim() : '';
@@ -478,6 +334,9 @@ resolver.define('savePageTags', ({ payload }) => {
     isSample: true,
   };
 
+  if (evidenceItems.some(item => item.source === 'Confluence' && item.id === contentId)) {
+    controls.classifyEvidence({ evidenceId: contentId, classification, actor: actor(context) });
+  }
   const existingIndex = pageTags.findIndex((tag) => tag.contentId === contentId);
   if (existingIndex >= 0) {
     pageTags[existingIndex] = updated;

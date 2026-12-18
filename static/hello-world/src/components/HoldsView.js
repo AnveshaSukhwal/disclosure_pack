@@ -13,6 +13,7 @@ function HoldsView({ defaultRelease, onSummaryRefresh }) {
   const [formErrors, setFormErrors] = useState({});
   const [creating, setCreating] = useState(false);
   const [confirmReleaseId, setConfirmReleaseId] = useState(null);
+  const [releaseReason, setReleaseReason] = useState('');
   const [releasingId, setReleasingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -118,7 +119,7 @@ function HoldsView({ defaultRelease, onSummaryRefresh }) {
     setActionNotice('');
 
     try {
-      const updated = await releaseHold(hold.id);
+      const updated = await releaseHold(hold.id, releaseReason.trim());
       setHolds((prev) =>
         prev.map((item) => (item.id === hold.id ? updated : item))
       );
@@ -333,7 +334,7 @@ function HoldsView({ defaultRelease, onSummaryRefresh }) {
                             type="button"
                             className="dp-btn-secondary"
                             disabled={releasingId === hold.id}
-                            onClick={() => setConfirmReleaseId(hold.id)}
+                            onClick={() => { setReleaseReason(''); setConfirmReleaseId(hold.id); }}
                           >
                             Release hold
                           </button>
@@ -356,11 +357,14 @@ function HoldsView({ defaultRelease, onSummaryRefresh }) {
                               Releasing stops future snapshot retention for this
                               scope while keeping existing captured snapshots.
                             </p>
+                            <label>Reason for releasing this hold
+                              <input value={releaseReason} onChange={event => setReleaseReason(event.target.value)} required />
+                            </label>
                             <div className="dp-form-actions">
                               <button
                                 type="button"
                                 className="dp-btn-danger"
-                                disabled={releasingId === hold.id}
+                                disabled={releasingId === hold.id || !releaseReason.trim()}
                                 onClick={() => handleConfirmRelease(hold)}
                               >
                                 {releasingId === hold.id

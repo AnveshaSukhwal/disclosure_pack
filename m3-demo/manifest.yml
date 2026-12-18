@@ -1,0 +1,38 @@
+modules:
+  jira:adminPage:
+    - key: m3-demo
+      resource: console
+      resolver:
+        function: resolver
+      render: native
+      title: Disclosure Pack M3 demo
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: deletion
+      handler: index.deleted
+  trigger:
+    - key: held-issue-deleted
+      function: deletion
+      events:
+        - avi:jira:deleted:issue
+resources:
+  - key: console
+    path: src/frontend.jsx
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
+app:
+  id: ari:cloud:ecosystem::app/6a8b5316-6205-4309-a42e-ab4818f295da
+  runtime:
+    name: nodejs24.x
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false

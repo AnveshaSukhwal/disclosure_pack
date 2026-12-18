@@ -884,3 +884,8 @@ caption {
 .dp-preview-note {
   margin: 0 0 12px;
 }
+
+.dp-wizard-artifact-row {
+  display: flex;
+  align-items: center;
+}

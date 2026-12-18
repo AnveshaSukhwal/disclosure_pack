@@ -10,7 +10,7 @@ import {
 } from '../api';
 import AdminPageView from './AdminPageView';
 import BarChart from './BarChart';
-import BundleView from './BundleView';
+import BundleWizard from './BundleWizard';
 import ConfluenceBylineView from './ConfluenceBylineView';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
@@ -483,7 +483,7 @@ function ProjectPageView({ context, demoMode = false }) {
       )}
 
       {activeScreen === 'Bundle' && (
-        <BundleView initialVersion={selectedRelease} demoMode={demoMode} />
+        <BundleWizard initialVersion={selectedRelease} demoMode={demoMode} />
       )}
 
           <EvidenceDrawer

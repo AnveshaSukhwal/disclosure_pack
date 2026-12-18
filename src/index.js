@@ -1,4 +1,16 @@
+import { createHash, randomUUID } from 'node:crypto';
 import Resolver from '@forge/resolver';
+import { ROLES } from '../contracts/constants.js';
+import { buildEvidenceId } from '../contracts/adapters.js';
+import { createEvidenceItem } from '../contracts/entities.js';
+import { ASYNC_JOB_TYPES } from '../contracts/interfaces.js';
+import {
+  auditLogger,
+  jobRunner,
+  repo,
+  requireActor,
+  requireRole,
+} from './platform/index.js';
 import { classificationCode, createFixtureControls, publicEvidence } from './m3.js';
 import {
   EVIDENCE_CATEGORIES,
@@ -61,8 +73,7 @@ function computeReleaseStats(version) {
 const controls = createFixtureControls({ evidenceItems, holds, gaps });
 
 function actor(context) {
-  if (!context?.accountId) throw new Error('Authenticated actor required.');
-  return context.accountId;
+  return requireActor(context);
 }
 
 function buildIssueStatus(issueKey) {
@@ -217,12 +228,20 @@ resolver.define('getHolds', ({ payload }) => {
     .map((hold) => ({ ...hold }));
 });
 
-resolver.define('createHold', ({ payload, context }) => {
+resolver.define('createHold', async ({ payload, context }) => {
+  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: currentSettings });
   const release = findRelease(payload.release);
   if (!release) throw new Error('Select a valid release.');
   const hold = controls.createHold({
-    name: payload.name, reason: payload.reason, actor: actor(context),
+    name: payload.name, reason: payload.reason, actor: caller,
     scope: { type: 'release', releaseId: 'rel-' + release.version }
+  });
+  await auditLogger.record({
+    action: 'create_hold',
+    actor: caller,
+    targetId: hold.id,
+    releaseId: 'rel-' + release.version,
+    details: { name: hold.name, snapshotCount: hold.snapshotCount },
   });
   const row = { ...hold, release: release.version, status: 'Active', scopeType: 'release',
     scope: 'Release v' + release.version, note: hold.limitationNotice };
@@ -230,9 +249,19 @@ resolver.define('createHold', ({ payload, context }) => {
   return { ...row };
 });
 
-resolver.define('releaseHold', ({ payload, context }) => controls.releaseHold({
-  holdId: payload.id, actor: actor(context), releaseReason: payload.releaseReason
-}));
+resolver.define('releaseHold', async ({ payload, context }) => {
+  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: currentSettings });
+  const released = controls.releaseHold({
+    holdId: payload.id, actor: caller, releaseReason: payload.releaseReason
+  });
+  await auditLogger.record({
+    action: 'release_hold',
+    actor: caller,
+    targetId: payload.id,
+    details: { releaseReason: payload.releaseReason },
+  });
+  return released;
+});
 
 resolver.define('getBundles', ({ payload }) => {
   const version = payload && payload.version;
@@ -248,10 +277,18 @@ resolver.define('getBundles', ({ payload }) => {
     });
 });
 
-resolver.define('generateBundle', ({ payload, context }) => {
+resolver.define('generateBundle', async ({ payload, context }) => {
+  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: currentSettings });
   const release = findRelease(payload.version);
   if (!release) throw new Error('Select a valid release.');
-  const bundle = controls.generate(release.version, actor(context), payload.holdId);
+  const bundle = controls.generate(release.version, caller, payload.holdId);
+  await auditLogger.record({
+    action: 'generate_bundle',
+    actor: caller,
+    targetId: bundle.id,
+    releaseId: 'rel-' + release.version,
+    details: { holdId: payload.holdId || null, manifestHash: bundle.manifestHash },
+  });
   bundles.unshift(bundle);
   return bundle;
 });
@@ -415,4 +452,239 @@ resolver.define('saveSettings', ({ payload }) => {
   return JSON.parse(JSON.stringify(currentSettings));
 });
 
+resolver.define('triggerReleaseSync', async ({ payload, context }) => {
+  const { actor: caller } = requireRole(context, [ROLES.PROJECT_ADMIN, ROLES.LEGAL], { settings: currentSettings });
+  const version = payload && payload.version ? String(payload.version) : releases[0].version;
+  const releaseId = `rel-${version}`;
+  const idempotencyKey = `backfill:${releaseId}:${new Date().toISOString().slice(0, 13)}`;
+  const { deduplicated, job } = await jobRunner.enqueue({
+    jobId: randomUUID(),
+    jobType: ASYNC_JOB_TYPES.BACKFILL_RELEASE,
+    idempotencyKey,
+    releaseId,
+    requestedBy: caller,
+    params: { version },
+  });
+  return { deduplicated, job };
+});
+
+resolver.define('getJobStatus', async ({ payload }) => {
+  const jobId = payload && payload.jobId;
+  if (!jobId) {
+    throw new Error('jobId is required.');
+  }
+  return jobRunner.getJobStatus(jobId);
+});
+
 export const handler = resolver.getDefinitions();
+
+// ============================================================================
+// Forge Product Event Triggers, Async Consumer & Scheduled Integrity Check (M1)
+// ============================================================================
+
+function extractTriggerActor(event) {
+  return (
+    event?.atlassianId ||
+    event?.associatedUsers?.[0]?.accountId ||
+    'unknown'
+  );
+}
+
+function sha256(value) {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+/**
+ * Jira product event trigger (`avi:jira:created/updated/commented/deleted:issue`).
+ * Logs actor fields for M2 payload verification, records a hash-chained ledger
+ * entry in M1's Repository Layer, and notifies M3's hold engine on deletion.
+ */
+export async function onJira(event) {
+  const eventType = event?.eventType || 'unknown';
+  const issueId = event?.issue?.id ? String(event.issue.id) : null;
+  const issueKey = event?.issue?.key || issueId || 'unknown';
+  const triggerActor = extractTriggerActor(event);
+
+  console.log('JIRA', eventType, JSON.stringify({
+    issueId,
+    issueKey,
+    atlassianId: event?.atlassianId,
+    associatedUsers: event?.associatedUsers,
+  }));
+
+  if (!issueId) {
+    return { status: 'ignored', reason: 'missing_issue_id' };
+  }
+
+  const evidenceId = buildEvidenceId('jira', issueId);
+  const now = new Date().toISOString();
+
+  if (eventType === 'avi:jira:deleted:issue') {
+    const existing = await repo.getEvidenceById(evidenceId);
+    if (existing) {
+      await repo.upsertEvidence({ ...existing, deletedInSource: true, updatedAt: now });
+    }
+    await repo.appendLedgerEntry({
+      evidenceId,
+      event: 'deleted',
+      actor: triggerActor,
+      timestamp: now,
+      contentHash: existing ? existing.contentHash : null,
+      details: { issueKey, eventType },
+    });
+    controls.handleSourceDeletion({ source: 'jira', sourceId: issueKey, actor: triggerActor });
+    return { status: 'deleted', evidenceId };
+  }
+
+  const snapshot = {
+    source: 'jira',
+    issueId,
+    issueKey,
+    summary: event?.issue?.fields?.summary || issueKey,
+    eventType,
+    observedAt: now,
+  };
+  const contentHash = sha256(snapshot);
+  const snapshotRef = await repo.putImmutableSnapshot(`${evidenceId}:${contentHash}`, snapshot);
+  const existing = await repo.getEvidenceById(evidenceId);
+
+  const item = createEvidenceItem({
+    ...(existing || {}),
+    id: evidenceId,
+    source: 'jira',
+    sourceId: issueId,
+    category: existing ? existing.category : 'Change and release history',
+    title: snapshot.summary,
+    url: `/browse/${issueKey}`,
+    capturedAt: existing ? existing.capturedAt : now,
+    updatedAt: now,
+    contentHash,
+    snapshotRef,
+    metadata: { ...(existing?.metadata || {}), issueKey, lastEventType: eventType },
+  });
+
+  await repo.upsertEvidence(item);
+  await repo.appendLedgerEntry({
+    evidenceId,
+    event: existing ? 'changed' : 'captured',
+    actor: triggerActor,
+    timestamp: now,
+    contentHash,
+    details: { issueKey, eventType, snapshotRef },
+  });
+
+  return { status: existing ? 'changed' : 'captured', evidenceId, contentHash };
+}
+
+/**
+ * Confluence product event trigger (`avi:confluence:created/updated/trashed/deleted:page`).
+ */
+export async function onConf(event) {
+  const eventType = event?.eventType || 'unknown';
+  const pageId = event?.content?.id ? String(event.content.id) : null;
+  const pageTitle = event?.content?.title || pageId || 'Untitled page';
+  const triggerActor = extractTriggerActor(event);
+
+  console.log('CONF', eventType, JSON.stringify({
+    pageId,
+    pageTitle,
+    atlassianId: event?.atlassianId,
+    associatedUsers: event?.associatedUsers,
+  }));
+
+  if (!pageId) {
+    return { status: 'ignored', reason: 'missing_page_id' };
+  }
+
+  const evidenceId = buildEvidenceId('confluence', pageId);
+  const now = new Date().toISOString();
+
+  if (eventType === 'avi:confluence:deleted:page' || eventType === 'avi:confluence:trashed:page') {
+    const existing = await repo.getEvidenceById(evidenceId);
+    if (existing) {
+      await repo.upsertEvidence({ ...existing, deletedInSource: true, updatedAt: now });
+    }
+    await repo.appendLedgerEntry({
+      evidenceId,
+      event: 'deleted',
+      actor: triggerActor,
+      timestamp: now,
+      contentHash: existing ? existing.contentHash : null,
+      details: { pageId, eventType },
+    });
+    controls.handleSourceDeletion({ source: 'confluence', sourceId: pageId, actor: triggerActor });
+    return { status: 'deleted', evidenceId };
+  }
+
+  const snapshot = {
+    source: 'confluence',
+    pageId,
+    title: pageTitle,
+    spaceKey: event?.content?.space?.key || null,
+    version: event?.content?.version?.number || null,
+    eventType,
+    observedAt: now,
+  };
+  const contentHash = sha256(snapshot);
+  const snapshotRef = await repo.putImmutableSnapshot(`${evidenceId}:${contentHash}`, snapshot);
+  const existing = await repo.getEvidenceById(evidenceId);
+
+  const item = createEvidenceItem({
+    ...(existing || {}),
+    id: evidenceId,
+    source: 'confluence',
+    sourceId: pageId,
+    category: existing ? existing.category : 'Design and architecture',
+    title: pageTitle,
+    url: `/wiki/pages/viewpage.action?pageId=${pageId}`,
+    capturedAt: existing ? existing.capturedAt : now,
+    updatedAt: now,
+    contentHash,
+    snapshotRef,
+    metadata: {
+      ...(existing?.metadata || {}),
+      spaceKey: snapshot.spaceKey,
+      pageVersion: snapshot.version,
+      lastEventType: eventType,
+    },
+  });
+
+  await repo.upsertEvidence(item);
+  await repo.appendLedgerEntry({
+    evidenceId,
+    event: existing ? 'changed' : 'captured',
+    actor: triggerActor,
+    timestamp: now,
+    contentHash,
+    details: { pageId, eventType, snapshotRef },
+  });
+
+  return { status: existing ? 'changed' : 'captured', evidenceId, contentHash };
+}
+
+/**
+ * Forge Async Event consumer (`disclosure-pack-jobs` queue, up to 900s runtime).
+ */
+export async function onAsyncJob(event) {
+  const body = event && event.body ? event.body : event;
+  return jobRunner.processEvent(body);
+}
+
+/**
+ * Scheduled nightly ledger-integrity check (`nightly-integrity-trigger`).
+ */
+export async function onNightlyIntegrity() {
+  const result = await repo.verifyLedgerIntegrity();
+  await auditLogger.record({
+    action: 'nightly_ledger_integrity_check',
+    actor: 'system',
+    details: {
+      verified: result.verified,
+      checkedItems: result.checkedItems,
+      checkedEntries: result.checkedEntries,
+      failureCount: result.failures.length,
+    },
+  });
+  console.log('NIGHTLY_INTEGRITY', JSON.stringify(result));
+  return result;
+}

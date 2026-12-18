@@ -26,9 +26,46 @@ modules:
       title: Disclosure Pack
       tooltip: View Disclosure Pack evidence tagging
       icon: resource:main;disclosure-pack-icon.svg
+  trigger:
+    - key: jira-evidence
+      function: on-jira
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+        - avi:jira:commented:issue
+        - avi:jira:deleted:issue
+      filter:
+        ignoreSelf: true
+    - key: conf-evidence
+      function: on-conf
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+        - avi:confluence:trashed:page
+        - avi:confluence:deleted:page
+      filter:
+        ignoreSelf: true
+  consumer:
+    - key: disclosure-pack-job-consumer
+      queue: disclosure-pack-jobs
+      function: job-consumer
+  scheduledTrigger:
+    - key: nightly-integrity-trigger
+      function: nightly-integrity
+      interval: day
   function:
     - key: resolver
       handler: index.handler
+    - key: on-jira
+      handler: index.onJira
+    - key: on-conf
+      handler: index.onConf
+    - key: job-consumer
+      handler: index.onAsyncJob
+      timeoutSeconds: 900
+    - key: nightly-integrity
+      handler: index.onNightlyIntegrity
+      timeoutSeconds: 300
 resources:
   - key: main
     path: static/hello-world/build
@@ -36,10 +73,13 @@ permissions:
   scopes:
     - read:jira-work
     - read:page:confluence
-    # TODO: Confirm whether write:jira-work is needed for Jira issue properties/labels in later phases
-    # TODO: Confirm whether write:page:confluence or read/write:content-property:confluence is needed for Confluence byline tagging
-    # TODO: Confirm whether storage:app is needed once holds, gaps, settings, and bundles persist to Forge Storage
-    # TODO: Confirm whether read:jira-user or manage:jira-configuration is needed for admin settings
+    - read:confluence-content.all
+    - read:confluence-content.summary
+    - storage:app
+    # Minimal-scopes guardrail (M1):
+    # - write:confluence-content / write:page:confluence will be added only when M3's Confluence report publisher is wired.
+    # - write:jira-work will be added only if M3's 'Disclosure Request' issue creator is enabled.
+    # - read:jira-user / read:jira-configuration will be added only if group-based role lookup requires it.
 app:
   runtime:
     name: nodejs24.x

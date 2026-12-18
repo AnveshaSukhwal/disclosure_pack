@@ -6,7 +6,8 @@
   "private": true,
   "devDependencies": {
     "eslint": "^8.56.0",
-    "eslint-plugin-react-hooks": "^4.6.0"
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@forge/resolver": "2.0.2"

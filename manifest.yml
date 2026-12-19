@@ -41,8 +41,6 @@ modules:
       events:
         - avi:confluence:created:page
         - avi:confluence:updated:page
-        - avi:confluence:trashed:page
-        - avi:confluence:deleted:page
       filter:
         ignoreSelf: true
   consumer:

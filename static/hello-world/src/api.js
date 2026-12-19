@@ -1,3 +1,8 @@
+import {
+  unwrapList, releaseArgs, filtersToContract, releaseToUi, evidenceToUi,
+  gapToUi, holdToUi, holdInputToContract, bundleToUi, summaryToUi,
+} from './contractAdapters';
+
 const isDevMode =
   process.env.REACT_APP_DEV_MODE === 'true' &&
   process.env.NODE_ENV !== 'production';
@@ -6,9 +11,7 @@ let bridgePromise = null;
 
 function getBridge() {
   if (!bridgePromise) {
-    bridgePromise = isDevMode
-      ? import('./devMock')
-      : import('@forge/bridge');
+    bridgePromise = isDevMode ? import('./devMock') : import('@forge/bridge');
   }
   return bridgePromise;
 }
@@ -49,56 +52,79 @@ export async function openProductPath(path) {
   return null;
 }
 
-export function getReleases() {
-  return call('getReleases');
+export async function getReleases() {
+  return unwrapList(await call('getReleases')).map(releaseToUi);
 }
 
-export function getReleaseSummary(version) {
-  return call('getReleaseSummary', { version });
+export async function getReleaseSummary(version) {
+  return summaryToUi(await call('getReleaseSummary', releaseArgs(version)));
 }
 
-export function getEvidence(version, filters = {}) {
-  return call('getEvidence', { version, filters });
+export async function getEvidence(version, filters = {}) {
+  const res = await call('getEvidence', {
+    ...releaseArgs(version),
+    filters: filtersToContract(filters),
+  });
+  return unwrapList(res).map((i) => evidenceToUi(i, version));
 }
 
-export function getEvidenceDetail(id) {
-  return call('getEvidenceDetail', { id });
+export async function getEvidenceDetail(id) {
+  const res = await call('getEvidenceDetail', { id, evidenceId: id });
+  const base = res && res.item ? { ...res.item, ledger: res.ledger } : res;
+  return evidenceToUi(base);
 }
 
-export function getGaps(version) {
-  return call('getGaps', { version });
+export async function getGaps(version) {
+  return unwrapList(await call('getGaps', releaseArgs(version))).map(gapToUi);
 }
 
-export function acknowledgeGap(id, reason) {
-  return call('acknowledgeGap', { id, reason });
+export async function acknowledgeGap(id, reason) {
+  return gapToUi(await call('acknowledgeGap', { id, gapId: id, reason }));
 }
 
-export function resolveGap(id, note, evidenceId) {
-  return call('resolveGap', { id, note, evidenceId });
+export async function resolveGap(id, note, evidenceId) {
+  return gapToUi(await call('resolveGap', { id, gapId: id, note, evidenceId }));
 }
 
-export function getHolds(version) {
-  return call('getHolds', version ? { version } : {});
+export async function getHolds(version) {
+  const res = await call('getHolds', version ? releaseArgs(version) : {});
+  return unwrapList(res).map(holdToUi);
 }
 
-export function createHold(payload) {
-  return call('createHold', payload);
+export async function createHold(payload) {
+  return holdToUi(await call('createHold', holdInputToContract(payload)));
 }
 
-export function releaseHold(id, releaseReason) {
-  return call('releaseHold', { id, releaseReason });
+export async function releaseHold(id, releaseReason) {
+  return holdToUi(await call('releaseHold', { id, holdId: id, releaseReason }));
 }
 
-export function getBundles(version) {
-  return call('getBundles', version ? { version } : {});
+export async function getBundles(version) {
+  const res = await call('getBundles', version ? releaseArgs(version) : {});
+  return unwrapList(res).map(bundleToUi);
 }
 
-export function generateBundle(version) {
-  return call('generateBundle', { version });
+// Real bundles are async (queued, in progress, completed). Poll until done so the wizard can keep awaiting one call.
+export async function generateBundle(version) {
+  const first = bundleToUi(await call('generateBundle', releaseArgs(version)));
+  if (!first || !['queued', 'in_progress'].includes(first.statusCode)) {
+    return first;
+  }
+  const deadline = Date.now() + 60000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const list = await getBundles(version);
+    const current = list.find((b) => b.id === first.id);
+    if (current && current.statusCode === 'completed') return current;
+    if (current && current.statusCode === 'failed') {
+      throw new Error('Bundle generation failed.');
+    }
+  }
+  throw new Error('Bundle generation is taking longer than expected. Please retry.');
 }
 
 export function verifyBundle(id) {
-  return call('verifyBundle', { id });
+  return call('verifyBundle', { id, bundleId: id });
 }
 
 export function getIssueEvidenceStatus(issueKey) {

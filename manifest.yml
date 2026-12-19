@@ -41,8 +41,6 @@ modules:
       events:
         - avi:confluence:created:page
         - avi:confluence:updated:page
-      filter:
-        ignoreSelf: true
   consumer:
     - key: disclosure-pack-job-consumer
       queue: disclosure-pack-jobs

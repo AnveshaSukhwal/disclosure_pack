@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CategoryRule",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "enabled", "order", "source", "conditions", "category", "rationale"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+    "enabled": { "type": "boolean" },
+    "order": { "type": "integer", "minimum": 0 },
+    "source": { "enum": ["jira", "confluence", "any"] },
+    "conditions": { "$ref": "#/$defs/Conditions" },
+    "category": {
+      "enum": [
+        "design_architecture", "risk_decisions", "testing_verification", "known_defects",
+        "security_vulns", "field_incidents", "change_history"
+      ]
+    },
+    "rationale": { "type": "string", "minLength": 1, "maxLength": 500 }
+  },
+  "$defs": {
+    "List": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "type": "string", "minLength": 1, "maxLength": 100 }
+    },
+    "Conditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "types": { "$ref": "#/$defs/List" },
+        "labels_any": { "$ref": "#/$defs/List" },
+        "labels_all": { "$ref": "#/$defs/List" },
+        "components": { "$ref": "#/$defs/List" },
+        "resolutions": { "$ref": "#/$defs/List" },
+        "status_cats": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "enum": ["new", "indeterminate", "done"] }
+        },
+        "projects": { "$ref": "#/$defs/List" },
+        "title_re": { "type": "string", "maxLength": 200 },
+        "spaces": { "$ref": "#/$defs/List" }
+      }
+    }
+  }
+}

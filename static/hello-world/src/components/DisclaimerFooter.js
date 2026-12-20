@@ -5,7 +5,8 @@ function DisclaimerFooter() {
     <footer className="dp-footer">
       <p>
         <small>
-          Prototype with fictional data. Readiness tooling, not legal advice.
+          Records marked as samples are fictional demo data. Readiness tooling,
+          not legal advice.
         </small>
       </p>
     </footer>

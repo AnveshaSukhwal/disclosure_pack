@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import WhyNowNote from './WhyNowNote';
 import {
   getBundles,
   getEvidence,
@@ -309,7 +310,9 @@ function ProjectPageView({ context, demoMode = false }) {
       {activeScreen === 'Dashboard' && (
         <main id="main-content" tabIndex={-1}>
           <h2>Release overview</h2>
+          <WhyNowNote />
 
+{/* Release selector yahan pehle se hoga */}
           <div className="dp-controls">
             <label htmlFor="release-select">
               <strong>Release: </strong>

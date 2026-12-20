@@ -150,3 +150,10 @@ export function getSettings() {
 export function saveSettings(settings) {
   return call('saveSettings', settings);
 }
+export function triggerReleaseSync(version) {
+  return call('triggerReleaseSync', releaseArgs(version));
+}
+
+export function getJobStatus(jobId) {
+  return call('getJobStatus', { jobId });
+}

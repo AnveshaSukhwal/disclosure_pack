@@ -26,6 +26,9 @@ The prototype runs on clearly labelled fictional fixtures served through
 resolvers. Real data replaces them without UI changes.
 
 ## Run locally
+For the merged M1/M2 runtime boundaries, validation commands, and Day 3 work,
+see [M2 Day 3 handoff](docs/M2-DAY3-HANDOFF.md).
+
 cd static/hello-world
 npm install
 npm start      (dev mode with mocked bridge; use ?module=jira:adminPage etc.)

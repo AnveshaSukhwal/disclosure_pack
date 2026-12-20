@@ -7,7 +7,7 @@ import { va } from './validate';
 
 const R: Ru[] = JSON.parse(readFileSync(new URL('./default-ruleset.json', import.meta.url), 'utf8'));
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const F = (p: string): any => JSON.parse(readFileSync(new URL(`./fixtures/${p}`, import.meta.url), 'utf8'));
+const F = (p: string): any => JSON.parse(readFileSync(new URL(`./samples/${p}`, import.meta.url), 'utf8'));
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const M = (b: any, f: (x: any) => void): any => {
     const c = structuredClone(b);

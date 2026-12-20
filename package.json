@@ -6,9 +6,19 @@
   "private": true,
   "devDependencies": {
     "eslint": "^8.56.0",
-    "eslint-plugin-react-hooks": "^4.6.0"
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@forge/api": "^8.6.1",
     "@forge/resolver": "2.0.2"
+  },
+  "scripts": {
+    "test": "npm run test:platform && npm run test:m2 && npm run test:spike && npm run test:m3",
+    "test:platform": "node --test tests/*.test.mjs",
+    "test:m2": "vitest run src/evidence/ledger.test.ts src/collectors/collectors.test.js",
+    "test:spike": "npm --prefix spike test && npm --prefix spike run typecheck",
+    "test:m3": "node --test m3-demo/tests/*.test.mjs m3-demo/standalone/test.mjs",
+    "build:ui": "npm --prefix static/hello-world run build"
   }
 }

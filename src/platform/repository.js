@@ -10,7 +10,7 @@
  *    snapshots, or ledger entries.
  * 3. Enforces append-only hash chaining on `LedgerEntry` with optimistic
  *    sequence checking (`expectedSeq`) to prevent race-condition forks.
- * 4. Includes `createM2CollectorAdapter(repo)` so M2's `src/capture.ts` can
+ * 4. Includes `createM2CollectorAdapter(repo)` so M2's `src/capture.js` can
  *    plug directly into M1's repository without rewriting its interface.
  */
 
@@ -383,7 +383,7 @@ export function createRepository(driver) {
 }
 
 /**
- * Compatibility adapter matching M2's `src/repo.ts` (`interface R`) so M2's
+ * Compatibility adapter matching M2's `src/repo.js` (`last`, `put`, `add`) so M2's
  * `cap(db, collector, source, sourceId, actor, timestamp)` works directly on
  * top of M1's persistent Repository Layer.
  *

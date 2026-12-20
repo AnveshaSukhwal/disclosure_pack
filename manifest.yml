@@ -43,8 +43,6 @@ modules:
         - avi:confluence:updated:page
         - avi:confluence:trashed:page
         - avi:confluence:deleted:page
-      filter:
-        ignoreSelf: true
   consumer:
     - key: disclosure-pack-job-consumer
       queue: disclosure-pack-jobs

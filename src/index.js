@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createCaptureTriggers } from './triggers.js';
+import { jf } from './collectors/jira.js';
+import { cf } from './collectors/confluence.js';
+import { randomUUID } from 'node:crypto';
 import Resolver from '@forge/resolver';
 import { ROLES } from '../contracts/constants.js';
-import { buildEvidenceId } from '../contracts/adapters.js';
-import { createEvidenceItem } from '../contracts/entities.js';
 import { ASYNC_JOB_TYPES } from '../contracts/interfaces.js';
 import {
   auditLogger,
@@ -482,185 +483,13 @@ export const handler = resolver.getDefinitions();
 // Forge Product Event Triggers, Async Consumer & Scheduled Integrity Check (M1)
 // ============================================================================
 
-function extractTriggerActor(event) {
-  return (
-    event?.atlassianId ||
-    event?.associatedUsers?.[0]?.accountId ||
-    'unknown'
-  );
-}
-
-function sha256(value) {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
-}
-
-/**
- * Jira product event trigger (`avi:jira:created/updated/commented/deleted:issue`).
- * Logs actor fields for M2 payload verification, records a hash-chained ledger
- * entry in M1's Repository Layer, and notifies M3's hold engine on deletion.
- */
-export async function onJira(event) {
-  const eventType = event?.eventType || 'unknown';
-  const issueId = event?.issue?.id ? String(event.issue.id) : null;
-  const issueKey = event?.issue?.key || issueId || 'unknown';
-  const triggerActor = extractTriggerActor(event);
-
-  console.log('JIRA', eventType, JSON.stringify({
-    issueId,
-    issueKey,
-    atlassianId: event?.atlassianId,
-    associatedUsers: event?.associatedUsers,
-  }));
-
-  if (!issueId) {
-    return { status: 'ignored', reason: 'missing_issue_id' };
-  }
-
-  const evidenceId = buildEvidenceId('jira', issueId);
-  const now = new Date().toISOString();
-
-  if (eventType === 'avi:jira:deleted:issue') {
-    const existing = await repo.getEvidenceById(evidenceId);
-    if (existing) {
-      await repo.upsertEvidence({ ...existing, deletedInSource: true, updatedAt: now });
-    }
-    await repo.appendLedgerEntry({
-      evidenceId,
-      event: 'deleted',
-      actor: triggerActor,
-      timestamp: now,
-      contentHash: existing ? existing.contentHash : null,
-      details: { issueKey, eventType },
-    });
-    controls.handleSourceDeletion({ source: 'jira', sourceId: issueKey, actor: triggerActor });
-    return { status: 'deleted', evidenceId };
-  }
-
-  const snapshot = {
-    source: 'jira',
-    issueId,
-    issueKey,
-    summary: event?.issue?.fields?.summary || issueKey,
-    eventType,
-    observedAt: now,
-  };
-  const contentHash = sha256(snapshot);
-  const snapshotRef = await repo.putImmutableSnapshot(`${evidenceId}:${contentHash}`, snapshot);
-  const existing = await repo.getEvidenceById(evidenceId);
-
-  const item = createEvidenceItem({
-    ...(existing || {}),
-    id: evidenceId,
-    source: 'jira',
-    sourceId: issueId,
-    category: existing ? existing.category : 'Change and release history',
-    title: snapshot.summary,
-    url: `/browse/${issueKey}`,
-    capturedAt: existing ? existing.capturedAt : now,
-    updatedAt: now,
-    contentHash,
-    snapshotRef,
-    metadata: { ...(existing?.metadata || {}), issueKey, lastEventType: eventType },
-  });
-
-  await repo.upsertEvidence(item);
-  await repo.appendLedgerEntry({
-    evidenceId,
-    event: existing ? 'changed' : 'captured',
-    actor: triggerActor,
-    timestamp: now,
-    contentHash,
-    details: { issueKey, eventType, snapshotRef },
-  });
-
-  return { status: existing ? 'changed' : 'captured', evidenceId, contentHash };
-}
-
-/**
- * Confluence product event trigger (`avi:confluence:created/updated/trashed/deleted:page`).
- */
-export async function onConf(event) {
-  const eventType = event?.eventType || 'unknown';
-  const pageId = event?.content?.id ? String(event.content.id) : null;
-  const pageTitle = event?.content?.title || pageId || 'Untitled page';
-  const triggerActor = extractTriggerActor(event);
-
-  console.log('CONF', eventType, JSON.stringify({
-    pageId,
-    pageTitle,
-    atlassianId: event?.atlassianId,
-    associatedUsers: event?.associatedUsers,
-  }));
-
-  if (!pageId) {
-    return { status: 'ignored', reason: 'missing_page_id' };
-  }
-
-  const evidenceId = buildEvidenceId('confluence', pageId);
-  const now = new Date().toISOString();
-
-  if (eventType === 'avi:confluence:deleted:page' || eventType === 'avi:confluence:trashed:page') {
-    const existing = await repo.getEvidenceById(evidenceId);
-    if (existing) {
-      await repo.upsertEvidence({ ...existing, deletedInSource: true, updatedAt: now });
-    }
-    await repo.appendLedgerEntry({
-      evidenceId,
-      event: 'deleted',
-      actor: triggerActor,
-      timestamp: now,
-      contentHash: existing ? existing.contentHash : null,
-      details: { pageId, eventType },
-    });
-    controls.handleSourceDeletion({ source: 'confluence', sourceId: pageId, actor: triggerActor });
-    return { status: 'deleted', evidenceId };
-  }
-
-  const snapshot = {
-    source: 'confluence',
-    pageId,
-    title: pageTitle,
-    spaceKey: event?.content?.space?.key || null,
-    version: event?.content?.version?.number || null,
-    eventType,
-    observedAt: now,
-  };
-  const contentHash = sha256(snapshot);
-  const snapshotRef = await repo.putImmutableSnapshot(`${evidenceId}:${contentHash}`, snapshot);
-  const existing = await repo.getEvidenceById(evidenceId);
-
-  const item = createEvidenceItem({
-    ...(existing || {}),
-    id: evidenceId,
-    source: 'confluence',
-    sourceId: pageId,
-    category: existing ? existing.category : 'Design and architecture',
-    title: pageTitle,
-    url: `/wiki/pages/viewpage.action?pageId=${pageId}`,
-    capturedAt: existing ? existing.capturedAt : now,
-    updatedAt: now,
-    contentHash,
-    snapshotRef,
-    metadata: {
-      ...(existing?.metadata || {}),
-      spaceKey: snapshot.spaceKey,
-      pageVersion: snapshot.version,
-      lastEventType: eventType,
-    },
-  });
-
-  await repo.upsertEvidence(item);
-  await repo.appendLedgerEntry({
-    evidenceId,
-    event: existing ? 'changed' : 'captured',
-    actor: triggerActor,
-    timestamp: now,
-    contentHash,
-    details: { pageId, eventType, snapshotRef },
-  });
-
-  return { status: existing ? 'changed' : 'captured', evidenceId, contentHash };
-}
+// M1 keeps the resolver, job, and integrity exports. M2 supplies full source
+// snapshots through the canonical repository; M3 retains its deletion callback.
+const captureTriggers = createCaptureTriggers({
+  repository: repo, jiraCollector: jf, confluenceCollector: cf, controls,
+});
+export const onJira = captureTriggers.onJira;
+export const onConf = captureTriggers.onConf;
 
 /**
  * Forge Async Event consumer (`disclosure-pack-jobs` queue, up to 900s runtime).

@@ -21,8 +21,11 @@ jobs:
       - name: Install root dependencies
         run: npm ci
 
-      - name: Run M1 platform & contracts unit tests
-        run: node --test tests/platform.test.mjs
+      - name: Install Day 1 spike dependencies
+        run: npm ci --prefix spike
+
+      - name: Run platform, capture integration, collector, spike, and M3 tests
+        run: npm test
 
       - name: Install and build Custom UI (static/hello-world)
         working-directory: static/hello-world

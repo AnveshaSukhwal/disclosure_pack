@@ -4,7 +4,7 @@
  * Exposes ready-to-use instances of:
  * - `storageDriver` (defaults to InMemoryDriver until `@forge/kvs` is installed & bound)
  * - `repo` (`RepositoryPort` for all 6 entities + immutable snapshots + hash-chained ledger)
- * - `m2RepoAdapter` (drop-in adapter matching M2's `src/repo.ts` interface)
+ * - `m2RepoAdapter` (drop-in adapter matching M2's `src/repo.js` interface)
  * - `auditLogger` (append-only audit trail)
  * - `jobRunner` (chunked, idempotent async job runner)
  *

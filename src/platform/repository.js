@@ -95,6 +95,50 @@ export function createRepository(driver) {
   }
 
   const repo = {
+    // Backfill checkpoint methods stay behind M1's repository boundary. Marking
+    // an item processed and moving its cursor must be one storage transaction.
+    async getBackfillState(jobId) {
+      return driver.get(`backfill:${jobId}`);
+    },
+    async wasBackfillProcessed(jobId, evidenceId) {
+      return Boolean(await driver.get(`backfill-seen:${jobId}:${evidenceId}`));
+    },
+    async saveBackfillProgress(jobId, state, evidenceId = null, canonicalId = null) {
+      if (Buffer.byteLength(JSON.stringify(state), 'utf8') > 200000) {
+        throw new Error('Backfill checkpoint exceeds safe storage size; narrow the release scope.');
+      }
+      const entries = [[`backfill:${jobId}`, state]];
+      if (evidenceId) entries.push([`backfill-seen:${jobId}:${evidenceId}`, true]);
+      if (canonicalId) {
+        entries.push([`backfill-item:${jobId}:${state.processed}`, canonicalId]);
+        if (canonicalId !== evidenceId) entries.push([`backfill-seen:${jobId}:${canonicalId}`, true]);
+      }
+      await driver.setMany(entries);
+    },
+    async getBackfillEvidence(jobId, count) {
+      const items = [];
+      // Direct reads of the committed manifest avoid treating an eventually
+      // consistent prefix query as proof that recently captured items are absent.
+      for (let start = 1; start <= count; start += 20) {
+        const batch = await Promise.all(Array.from({ length: Math.min(20, count - start + 1) }, async (_, index) => {
+          const id = await driver.get(`backfill-item:${jobId}:${start + index}`);
+          const item = id ? await driver.get(`${PREFIX.EVIDENCE}${id}`) : null;
+          if (!item) throw new Error('Backfill evidence manifest is incomplete; evaluation must be retried.');
+          return item;
+        }));
+        items.push(...batch);
+      }
+      return items;
+    },
+    async recordBackfillFailure(jobId, evidenceId, failure) {
+      await driver.set(`backfill-failure:${jobId}:${evidenceId}`, failure);
+    },
+    async saveGapEvaluation(releaseId, summary) {
+      await driver.set(`gap-evaluation:${releaseId}`, summary);
+    },
+    async getGapEvaluation(releaseId) {
+      return driver.get(`gap-evaluation:${releaseId}`);
+    },
     // ------------------------------------------------------------------------
     // Releases
     // ------------------------------------------------------------------------
@@ -164,6 +208,19 @@ export function createRepository(driver) {
         return key;
       }
 
+      const encoded = JSON.stringify(canonicalPayload);
+      // KVS values are bounded. Store large snapshots in immutable parts and
+      // publish their descriptor last; an interrupted write cannot expose a
+      // descriptor whose parts were never written. Replays reuse the same keys.
+      if (Buffer.byteLength(encoded, 'utf8') > 180000) {
+        const partCount = Math.ceil(encoded.length / 32000);
+        if (partCount > 64) throw new Error('Snapshot exceeds the 64-part capture limit; use a narrower evidence source.');
+        for (let index = 0; index < partCount; index++) {
+          await driver.set(`${key}:part:${index}`, encoded.slice(index * 32000, (index + 1) * 32000));
+        }
+        await driver.set(key, { snapshotRef: key, storedAt: new Date().toISOString(), partCount, encoding: 'json-parts-v1' });
+        return key;
+      }
       await driver.set(key, {
         snapshotRef: key,
         storedAt: new Date().toISOString(),
@@ -176,7 +233,15 @@ export function createRepository(driver) {
       const key = snapshotRef.startsWith(PREFIX.SNAPSHOT)
         ? snapshotRef
         : `${PREFIX.SNAPSHOT}${snapshotRef}`;
-      return driver.get(key);
+      const stored = await driver.get(key);
+      if (stored?.encoding !== 'json-parts-v1') return stored;
+      const parts = [];
+      for (let index = 0; index < stored.partCount; index++) {
+        const part = await driver.get(`${key}:part:${index}`);
+        if (typeof part !== 'string') throw new Error('Snapshot is incomplete; missing stored part.');
+        parts.push(part);
+      }
+      return { snapshotRef: key, storedAt: stored.storedAt, payload: JSON.parse(parts.join('')) };
     },
 
     // ------------------------------------------------------------------------
@@ -231,8 +296,10 @@ export function createRepository(driver) {
 
       assertValid(validateLedgerEntry(entry), 'LedgerEntry');
 
-      await driver.set(`${PREFIX.LEDGER}${evidenceId}:${padSeq(seq)}`, entry);
-      await driver.set(headKey, entry);
+      // Atomic entry/head persistence makes timeout replay safe. Production M2
+      // writers additionally share a queue concurrency key; this transaction
+      // alone is not a compare-and-swap lock across independent writers.
+      await driver.setMany([[`${PREFIX.LEDGER}${evidenceId}:${padSeq(seq)}`, entry], [headKey, entry]]);
       return entry;
     },
 

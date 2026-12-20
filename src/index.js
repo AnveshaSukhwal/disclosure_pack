@@ -1,4 +1,7 @@
 import { createCaptureTriggers } from './triggers.js';
+import { authorizeBackfill, authorizeEngineConfiguration } from './backfill/authorize.js';
+import { buildReleaseQueries } from './backfill/scope.js';
+import { enqueueCapture } from './platform/runtime.js';
 import { jf } from './collectors/jira.js';
 import { cf } from './collectors/confluence.js';
 import { randomUUID } from 'node:crypto';
@@ -11,7 +14,7 @@ import {
   repo,
   requireActor,
   requireRole,
-} from './platform/index.js';
+} from './platform/runtime.js';
 import { classificationCode, createFixtureControls, publicEvidence } from './m3.js';
 import {
   EVIDENCE_CATEGORIES,
@@ -453,28 +456,75 @@ resolver.define('saveSettings', ({ payload }) => {
   return JSON.parse(JSON.stringify(currentSettings));
 });
 
-resolver.define('triggerReleaseSync', async ({ payload, context }) => {
-  const { actor: caller } = requireRole(context, [ROLES.PROJECT_ADMIN, ROLES.LEGAL], { settings: currentSettings });
-  const version = payload && payload.version ? String(payload.version) : releases[0].version;
-  const releaseId = `rel-${version}`;
-  const idempotencyKey = `backfill:${releaseId}:${new Date().toISOString().slice(0, 13)}`;
-  const { deduplicated, job } = await jobRunner.enqueue({
-    jobId: randomUUID(),
-    jobType: ASYNC_JOB_TYPES.BACKFILL_RELEASE,
-    idempotencyKey,
-    releaseId,
-    requestedBy: caller,
-    params: { version },
-  });
-  return { deduplicated, job };
+// M2 integration endpoints let M1/M4 configure a real scope and launch the
+// engine without modifying /contracts or treating demo fixtures as real data.
+resolver.define('configureEvidenceEngine', async ({ payload, context }) => {
+  const actor = await authorizeEngineConfiguration(context);
+  const existing = await repo.getSettings();
+  const projects = payload?.includeJiraProjects;
+  const spaces = payload?.includeConfluenceSpaces ?? [];
+  const validKeys = values => Array.isArray(values) && values.length <= 50 &&
+    values.every(value => typeof value === 'string' && /^[A-Za-z0-9_~-]{1,128}$/.test(value));
+  if (!validKeys(projects) || !projects.length || !validKeys(spaces)) throw new Error('Provide valid project and space allowlists.');
+  const m2 = payload.m2 ?? {};
+  const customFields = m2.customFields ?? {};
+  const allowedFields = ['riskApprover', 'riskRationale', 'detectedAt', 'fixDueAt', 'retentionExpiresAt'];
+  if (Object.entries(customFields).some(([key, value]) => !allowedFields.includes(key) || !/^customfield_\d+$/.test(value))) {
+    throw new Error('Use supported custom-field names and customfield_<id> values.');
+  }
+  const sla = Number(m2.vulnerabilitySlaDays ?? 30);
+  if (!Number.isInteger(sla) || sla < 1 || sla > 3650) throw new Error('Vulnerability SLA must be 1–3650 days.');
+  const descriptions = m2.fixLinkDescriptions ?? ['is fixed by', 'is resolved by'];
+  if (!Array.isArray(descriptions) || descriptions.length > 20 ||
+      descriptions.some(value => typeof value !== 'string' || !value.trim() || value.length > 100)) throw new Error('Invalid fix-link descriptions.');
+  const updated = { ...existing, scopeRules: { ...existing.scopeRules,
+    includeJiraProjects: projects, includeConfluenceSpaces: spaces },
+    m2: { customFields, vulnerabilitySlaDays: sla, fixLinkDescriptions: descriptions }, updatedBy: actor, updatedAt: new Date().toISOString() };
+  await repo.saveSettings(updated);
+  await auditLogger.record({ action: 'configure_evidence_engine', actor,
+    details: { projectCount: projects.length, spaceCount: spaces.length } });
+  return updated;
 });
 
-resolver.define('getJobStatus', async ({ payload }) => {
+resolver.define('registerEvidenceRelease', async ({ payload, context }) => {
+  const storedSettings = await repo.getSettings();
+  const actor = await authorizeBackfill(context, storedSettings);
+  const release = payload?.release;
+  buildReleaseQueries(release, storedSettings);
+  const saved = await repo.saveRelease(release);
+  await auditLogger.record({ action: 'register_evidence_release', actor, releaseId: saved.id, targetId: saved.id });
+  return saved;
+});
+
+resolver.define('getEvidenceEngineResult', async ({ payload, context }) => {
+  await authorizeBackfill(context, await repo.getSettings());
+  const releaseId = payload?.releaseId;
+  if (!releaseId || typeof releaseId !== 'string') throw new Error('releaseId is required.');
+  return { summary: await repo.getGapEvaluation(releaseId), gaps: await repo.listGapsByRelease(releaseId) };
+});
+
+resolver.define('triggerReleaseSync', async ({ payload, context }) => {
+  const storedSettings = await repo.getSettings();
+  const caller = await authorizeBackfill(context, storedSettings);
+  const releaseId = payload?.releaseId || `rel-${payload?.version || ''}`;
+  // M1 must publish the real release and scope through the repository. Never
+  // silently seed production capture from the UI's fictional fixture releases.
+  const release = await repo.getRelease(releaseId);
+  if (!release) throw new Error('Register the release and its scope in the repository before syncing.');
+  const idempotencyKey = `backfill:${releaseId}:${new Date().toISOString().slice(0, 13)}`;
+  return jobRunner.enqueue({ jobId: randomUUID(), jobType: ASYNC_JOB_TYPES.BACKFILL_RELEASE,
+    idempotencyKey, releaseId, requestedBy: caller });
+});
+
+resolver.define('getJobStatus', async ({ payload, context }) => {
+  const caller = requireActor(context);
   const jobId = payload && payload.jobId;
   if (!jobId) {
     throw new Error('jobId is required.');
   }
-  return jobRunner.getJobStatus(jobId);
+  const job = await jobRunner.getJobStatus(jobId);
+  if (job && job.requestedBy !== caller) await authorizeBackfill(context, await repo.getSettings());
+  return job;
 });
 
 export const handler = resolver.getDefinitions();
@@ -486,16 +536,20 @@ export const handler = resolver.getDefinitions();
 // M1 keeps the resolver, job, and integrity exports. M2 supplies full source
 // snapshots through the canonical repository; M3 retains its deletion callback.
 const captureTriggers = createCaptureTriggers({
-  repository: repo, jiraCollector: jf, confluenceCollector: cf, controls,
+  repository: repo,
+  jiraCollector: async id => jf(id, { settings: await repo.getSettings() }),
+  confluenceCollector: cf, controls,
 });
-export const onJira = captureTriggers.onJira;
-export const onConf = captureTriggers.onConf;
+export const onJira = event => enqueueCapture('jira', event);
+export const onConf = event => enqueueCapture('confluence', event);
 
 /**
  * Forge Async Event consumer (`disclosure-pack-jobs` queue, up to 900s runtime).
  */
 export async function onAsyncJob(event) {
   const body = event && event.body ? event.body : event;
+  if (body.captureSource === 'jira') return captureTriggers.onJira(body.captureEvent);
+  if (body.captureSource === 'confluence') return captureTriggers.onConf(body.captureEvent);
   return jobRunner.processEvent(body);
 }
 

@@ -73,9 +73,13 @@ permissions:
     - read:page:confluence
     - read:confluence-content.all
     - read:confluence-content.summary
+    # Release-scope discovery by labels uses the documented CQL search API.
+    - search:confluence
+    # Required by Forge for the existing Confluence trash/delete subscriptions.
+    - write:confluence-content
     - storage:app
     # Minimal-scopes guardrail (M1):
-    # - write:confluence-content / write:page:confluence will be added only when M3's Confluence report publisher is wired.
+    # - write:page:confluence will be added only when M3's Confluence report publisher is wired.
     # - write:jira-work will be added only if M3's 'Disclosure Request' issue creator is enabled.
     # - read:jira-user / read:jira-configuration will be added only if group-based role lookup requires it.
 app:

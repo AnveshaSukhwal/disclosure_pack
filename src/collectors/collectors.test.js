@@ -25,7 +25,8 @@ describe('collector integration', () => {
       .mockResolvedValueOnce(response({ values: [{ id: 'h1', items: [] }], total: 2 }))
       .mockResolvedValueOnce(response({ values: [{ id: 'h2', items: [] }], total: 2 }))
       .mockResolvedValueOnce(response({ comments: [{ id: 'c1', body: 'First' }], total: 2 }))
-      .mockResolvedValueOnce(response({ comments: [{ id: 'c2', body: 'Second' }], total: 2 }));
+      .mockResolvedValueOnce(response({ comments: [{ id: 'c2', body: 'Second' }], total: 2 }))
+      .mockResolvedValueOnce(response([]));
     const result = await jf('123');
     expect(result.b.changelog.map(item => item.id)).toEqual(['h1', 'h2']);
     expect(result.b.comments.map(item => item.id)).toEqual(['c1', 'c2']);
@@ -35,7 +36,7 @@ describe('collector integration', () => {
 
   it('captures Confluence through M1 storage with paginated labels and versions', async () => {
     requests.requestConfluence
-      .mockResolvedValueOnce(response({ id: '77', title: 'Design', spaceId: '1', body: { storage: { value: 'Body' } } }))
+      .mockResolvedValueOnce(response({ id: '77', title: 'Architecture', spaceId: '1', body: { storage: { value: 'Body' } } }))
       .mockResolvedValueOnce(response({ results: [{ name: 'z' }], _links: { next: '/wiki/api/v2/pages/77/labels?cursor=labels2' } }))
       .mockResolvedValueOnce(response({ results: [{ name: 'a' }] }))
       .mockResolvedValueOnce(response({ results: [{ number: 2 }] }, 200, '</wiki/api/v2/pages/77/versions?cursor=versions2>; rel="next"'))
@@ -52,7 +53,7 @@ describe('collector integration', () => {
     expect((await repository.verifyLedgerIntegrity('confluence:77')).verified).toBe(true);
   });
 
-  it.each([403, 404, 429, 500])('propagates HTTP %s instead of declaring a source deleted', async status => {
+  it.each([403, 404, 500])('propagates HTTP %s instead of declaring a source deleted', async status => {
     requests.requestJira.mockResolvedValue(response({}, status));
     requests.requestConfluence.mockResolvedValue(response({}, status));
     await expect(jf('123')).rejects.toThrow(String(status));

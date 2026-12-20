@@ -32,6 +32,12 @@ export function createInMemoryDriver() {
       store.set(key, JSON.parse(JSON.stringify(value)));
     },
 
+    async setMany(entries) {
+      // Clone before mutating so a serialization error cannot half-commit.
+      const prepared = entries.map(([key, value]) => [key, JSON.parse(JSON.stringify(value))]);
+      for (const [key, value] of prepared) store.set(key, value);
+    },
+
     /**
      * Queries keys starting with `prefix` in deterministic lexicographical order,
      * returning `{ results: [{ key, value }], nextCursor }`.
@@ -82,6 +88,13 @@ export function createForgeKvsDriver({ kvs, WhereConditions }) {
 
     async set(key, value) {
       await kvs.set(key, value);
+    },
+
+    async setMany(entries) {
+      if (entries.length > 25) throw new Error('KVS transaction exceeds 25 operations.');
+      let transaction = kvs.transact();
+      for (const [key, value] of entries) transaction = transaction.set(key, value);
+      await transaction.execute();
     },
 
     async queryByPrefix(prefix, { cursor = null, limit = 50 } = {}) {

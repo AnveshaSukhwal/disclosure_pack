@@ -12,7 +12,13 @@ export async function cap(repository, collect, source, sourceId, actor, timestam
     const previous = await repository.last(evidenceId);
     const captured = await collect(sourceId);
     if (!captured) {
-      if (!previous || previous.event === 'deleted') return 'gone';
+      if (!previous) return 'gone';
+      if (previous.event === 'deleted') {
+        // Repair a retry that stopped after the ledger append but before the
+        // evidence deletion flag was persisted.
+        await repository.markDeleted?.(evidenceId, previous.timestamp ?? timestamp);
+        return 'gone';
+      }
       const appended = await repository.add({
         evidenceId, event: 'deleted', contentHash: previous.contentHash,
         actor, timestamp,
@@ -23,6 +29,9 @@ export async function cap(repository, collect, source, sourceId, actor, timestam
 
     const contentHash = sha(canon(captured.b));
     if (previous && previous.event !== 'deleted' && previous.contentHash === contentHash) {
+      // A second release may reference an unchanged item. Refresh associations
+      // and categorization without appending a duplicate content-change event.
+      await repository.put({ ...captured.i, contentHash, capturedAt: timestamp }, captured.b);
       return 'same';
     }
     await repository.put({ ...captured.i, contentHash, capturedAt: timestamp }, captured.b);

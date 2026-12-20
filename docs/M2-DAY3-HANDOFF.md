@@ -1,5 +1,9 @@
 # M2 Day 3 starting point
 
+Historical merge baseline. Day 3/4 implementation and current validation are
+documented in [M2 Days 3 and 4](M2-DAYS-3-4.md); the pending-work sections below
+describe the repository before that implementation.
+
 The integration combines locally available `origin/main` at `1d147e5`,
 `spike/day1-collectors` at `2a31175`, and `day2` at `f280e7e`.
 Both M2 branches retain their original history. Remote freshness could not be

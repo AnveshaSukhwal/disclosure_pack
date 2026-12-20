@@ -11,12 +11,14 @@
   },
   "dependencies": {
     "@forge/api": "^8.6.1",
+    "@forge/events": "^3.0.13",
+    "@forge/kvs": "^2.1.5",
     "@forge/resolver": "2.0.2"
   },
   "scripts": {
     "test": "npm run test:platform && npm run test:m2 && npm run test:spike && npm run test:m3",
     "test:platform": "node --test tests/*.test.mjs",
-    "test:m2": "vitest run src/evidence/ledger.test.ts src/collectors/collectors.test.js",
+    "test:m2": "vitest run src",
     "test:spike": "npm --prefix spike test && npm --prefix spike run typecheck",
     "test:m3": "node --test m3-demo/tests/*.test.mjs m3-demo/standalone/test.mjs",
     "build:ui": "npm --prefix static/hello-world run build"

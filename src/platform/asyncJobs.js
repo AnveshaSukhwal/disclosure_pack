@@ -90,6 +90,10 @@ export function createJobRunner({ driver, handlers = {}, enqueueNextChunk = null
       if (existingJobId) {
         const existingJob = await driver.get(`${JOB_PREFIX}${existingJobId}`);
         if (existingJob) {
+          // Recover an enqueue failure: replay is safe and uses durable state.
+          if (existingJob.status !== 'completed' && typeof enqueueNextChunk === 'function') {
+            await enqueueNextChunk(createAsyncJobPayload(existingJob));
+          }
           return { deduplicated: true, job: existingJob };
         }
       }
@@ -127,16 +131,20 @@ export function createJobRunner({ driver, handlers = {}, enqueueNextChunk = null
 
       const jobKey = `${JOB_PREFIX}${payload.jobId}`;
       const current = (await driver.get(jobKey)) || payload;
+      if (current.status === 'completed') return current;
+      // Old deliveries must resume the saved cursor, not rewind to their payload.
+      const effectivePayload = createAsyncJobPayload({ ...payload, ...current });
 
       await driver.set(jobKey, {
         ...current,
         status: 'in_progress',
-        cursor: payload.cursor,
+        cursor: effectivePayload.cursor,
         updatedAt: new Date().toISOString(),
       });
 
+      let latestState = current;
       try {
-        const outcome = await handler(payload);
+        const outcome = await handler(effectivePayload);
         const nextStatus = outcome && outcome.done ? 'completed' : 'in_progress';
 
         const updatedState = {
@@ -148,11 +156,12 @@ export function createJobRunner({ driver, handlers = {}, enqueueNextChunk = null
           updatedAt: new Date().toISOString(),
         };
         await driver.set(jobKey, updatedState);
+        latestState = updatedState;
 
         // If more chunks remain, enqueue the continuation with the new cursor.
         if (!outcome.done && outcome.nextCursor && typeof enqueueNextChunk === 'function') {
           await enqueueNextChunk({
-            ...payload,
+            ...effectivePayload,
             cursor: outcome.nextCursor,
             attempt: 1,
           });
@@ -161,7 +170,7 @@ export function createJobRunner({ driver, handlers = {}, enqueueNextChunk = null
         return updatedState;
       } catch (err) {
         const failedState = {
-          ...current,
+          ...latestState,
           status: 'failed',
           error: err instanceof Error ? err.message : String(err),
           updatedAt: new Date().toISOString(),

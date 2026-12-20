@@ -28,6 +28,8 @@ resolvers. Real data replaces them without UI changes.
 ## Run locally
 For the merged M1/M2 runtime boundaries, validation commands, and Day 3 work,
 see [M2 Day 3 handoff](docs/M2-DAY3-HANDOFF.md).
+The implemented backfill, categorizer, gap rules, and integration endpoints are
+documented in [M2 Days 3 and 4](docs/M2-DAYS-3-4.md).
 
 cd static/hello-world
 npm install

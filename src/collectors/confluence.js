@@ -1,21 +1,15 @@
 import api, { route } from '@forge/api';
+import { requestJson } from './request.js';
 
 const headers = { headers: { Accept: 'application/json' } };
 
-async function readJson(response) {
-  // A 404 can also mean permission denied. Only product deletion events may
-  // mark evidence deleted; API failures leave existing evidence untouched.
-  if (!response.ok) throw new Error(`Confluence HTTP ${response.status}`);
-  return response.json();
-}
-
-async function collectPages(requestPage) {
+async function collectPages(requestPage, options) {
   const results = [];
   const seen = new Set();
   let cursor = '';
   do {
-    const response = await requestPage(cursor);
-    const page = await readJson(response);
+    let response;
+    const page = await requestJson(async () => { response = await requestPage(cursor); return response; }, options);
     results.push(...(page.results ?? []));
     const link = response.headers?.get('link');
     const next = page._links?.next || link?.match(/<([^>]+)>;\s*rel="?next"?/)?.[1];
@@ -29,17 +23,17 @@ async function collectPages(requestPage) {
 }
 
 /** Product-event collector; app context is not suitable for unguarded UI calls. */
-export async function cf(id) {
+export async function cf(id, options = {}) {
   const client = api.asApp();
-  const page = await readJson(await client.requestConfluence(
+  const page = await requestJson(() => client.requestConfluence(
     route`/wiki/api/v2/pages/${id}?body-format=storage`, headers,
-  ));
+  ), options);
   const labels = await collectPages(cursor => client.requestConfluence(
     route`/wiki/api/v2/pages/${id}/labels?limit=250&cursor=${cursor}`, headers,
-  ));
+  ), options);
   const versions = await collectPages(cursor => client.requestConfluence(
     route`/wiki/api/v2/pages/${id}/versions?limit=250&cursor=${cursor}`, headers,
-  ));
+  ), options);
   const body = {
     id: page.id, title: page.title, status: page.status, spaceId: page.spaceId,
     parentId: page.parentId ?? null, authorId: page.authorId ?? null,
@@ -57,7 +51,8 @@ export async function cf(id) {
       category: 'Design and architecture', title: body.title,
       url: `/wiki/pages/viewpage.action?pageId=${body.id}`,
       snapshotRef: '', classification: 'none', holdIds: [], releaseIds: [],
-      metadata: { spaceId: body.spaceId, pageVersion: body.version, labels: body.labels },
+      metadata: { spaceId: body.spaceId, pageVersion: body.version, labels: body.labels,
+        sourceCreatedAt: body.createdAt ?? null, sourceUpdatedAt: body.versionAt },
     },
   };
 }

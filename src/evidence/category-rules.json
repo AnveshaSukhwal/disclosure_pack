@@ -1,0 +1,122 @@
+[
+  {
+    "id": "R-C-REL", "enabled": true, "order": 10, "source": "confluence",
+    "conditions": { "title_re": "^(release notes|changelog|release (plan|checklist))\\b" },
+    "category": "change_history",
+    "rationale": "Release notes routinely mention CVEs, defects and tests; classify by document kind first. Title 'Release Notes 2.4' is in the sample."
+  },
+  {
+    "id": "R-C-RISKL", "enabled": true, "order": 20, "source": "confluence",
+    "conditions": { "labels_any": ["risk-acceptance", "risk-assessment", "risk-register", "safety-decision"] },
+    "category": "risk_decisions",
+    "rationale": "[ASSUMED label names] Explicit human label. Placed before the CVE rule so a risk acceptance page for a CVE stays a risk record (G1 needs it)."
+  },
+  {
+    "id": "R-C-RISKT", "enabled": true, "order": 30, "source": "confluence",
+    "conditions": { "title_re": "\\b(risk (acceptance|assessment|register|decision)|hazard analysis|safety (case|decision))\\b" },
+    "category": "risk_decisions",
+    "rationale": "[ASSUMED naming convention] Unlabelled risk pages are usually recognisable by title. Precedes the CVE rule."
+  },
+  {
+    "id": "R-J-RISKTYPE", "enabled": true, "order": 40, "source": "jira",
+    "conditions": { "types": ["Risk", "Decision"] },
+    "category": "risk_decisions",
+    "rationale": "[ASSUMED issue type names] A Risk or Decision work item is itself the record; it must not be reclassified because its summary mentions a CVE."
+  },
+  {
+    "id": "R-ANY-CVE", "enabled": true, "order": 50, "source": "any",
+    "conditions": { "title_re": "CVE-\\d{4}-\\d{4,}" },
+    "category": "security_vulns",
+    "rationale": "A CVE identifier is an unambiguous security marker. Wins over every defect rule, including won't fix, so G3 always sees it."
+  },
+  {
+    "id": "R-ANY-SECLABEL", "enabled": true, "order": 60, "source": "any",
+    "conditions": { "labels_any": ["vulnerability", "cve", "security-vulnerability", "security-advisory"] },
+    "category": "security_vulns",
+    "rationale": "[ASSUMED label names] Explicit security labelling on Jira issues or Confluence pages."
+  },
+  {
+    "id": "R-J-SECBUG", "enabled": true, "order": 70, "source": "jira",
+    "conditions": { "types": ["Bug"], "labels_any": ["security"] },
+    "category": "security_vulns",
+    "rationale": "[ASSUMED label 'security'] A Bug tagged security is a security defect. Restricted to Bug so security hardening Tasks are not swept in."
+  },
+  {
+    "id": "R-J-INCTYPE", "enabled": true, "order": 80, "source": "jira",
+    "conditions": { "types": ["Incident"] },
+    "category": "field_incidents",
+    "rationale": "[ASSUMED issue type name] Post-market incidents (G8). Precedes defect rules because a customer-reported defect is an incident until linked to a fix."
+  },
+  {
+    "id": "R-ANY-INC", "enabled": true, "order": 90, "source": "any",
+    "conditions": { "labels_any": ["field-incident", "customer-complaint", "customer-reported", "post-market"] },
+    "category": "field_incidents",
+    "rationale": "[ASSUMED label names] Label-based incident detection for Jira and Confluence (G8)."
+  },
+  {
+    "id": "R-J-DEFLABEL", "enabled": true, "order": 100, "source": "jira",
+    "conditions": { "labels_any": ["wont-fix", "wontfix", "known-issue", "deferred", "risk-accepted"] },
+    "category": "known_defects",
+    "rationale": "'wont-fix' is CONFIRMED in your sample (SCRUM-2); the other names are ASSUMED. Any issue type: a human explicitly marked it as not being fixed."
+  },
+  {
+    "id": "R-J-DEFRES", "enabled": true, "order": 110, "source": "jira",
+    "conditions": { "types": ["Bug"], "resolutions": ["Won't Fix", "Won't Do"] },
+    "category": "known_defects",
+    "rationale": "[ASSUMED resolution names] Your sample only has resolution 'Done'. Apostrophe style is normalised before comparison."
+  },
+  {
+    "id": "R-J-DEFOPEN", "enabled": true, "order": 120, "source": "jira",
+    "conditions": { "types": ["Bug"], "status_cats": ["new", "indeterminate"] },
+    "category": "known_defects",
+    "rationale": "Unresolved Bug at capture time is a known or deferred defect candidate for G1. 'new' is in your sample; 'indeterminate' is the standard Jira key but ASSUMED."
+  },
+  {
+    "id": "R-J-BUGDONE", "enabled": true, "order": 130, "source": "jira",
+    "conditions": { "types": ["Bug"], "status_cats": ["done"] },
+    "category": "change_history",
+    "rationale": "A Bug that is done and has no deferral label or non-fix resolution is treated as fixed. Explicit rule so the UI says why. Known limit: see Open questions."
+  },
+  {
+    "id": "R-J-RISKLABEL", "enabled": true, "order": 140, "source": "jira",
+    "conditions": { "labels_any": ["risk-acceptance", "risk-assessment", "risk-decision"] },
+    "category": "risk_decisions",
+    "rationale": "[ASSUMED label names] Placed after defect rules so a Bug stays a defect even when tagged; non-Bug work items tagged as risk records land here."
+  },
+  {
+    "id": "R-C-TESTT", "enabled": true, "order": 150, "source": "confluence",
+    "conditions": { "title_re": "\\b(test (plan|report|results?|summary)|verification (plan|report)|qa report)\\b" },
+    "category": "testing_verification",
+    "rationale": "[ASSUMED naming convention] Test and verification documents recognised by title."
+  },
+  {
+    "id": "R-ANY-TESTLABEL", "enabled": true, "order": 160, "source": "any",
+    "conditions": { "labels_any": ["testing", "qa", "verification", "test-evidence", "test-plan", "test-report"] },
+    "category": "testing_verification",
+    "rationale": "[ASSUMED label names] Explicit test labelling on Jira issues or Confluence pages (G2)."
+  },
+  {
+    "id": "R-J-TESTTITLE", "enabled": true, "order": 170, "source": "jira",
+    "conditions": { "types": ["Task", "Subtask"], "title_re": "^(verify|verification|validate|validation|test|tests|testing|qa|regression)\\b" },
+    "category": "testing_verification",
+    "rationale": "Task 'Verify rate limiting under load' (SCRUM-5) is in your sample. 'Subtask' is ASSUMED. Anchored at the start of the summary to avoid matching 'Implement testing framework'."
+  },
+  {
+    "id": "R-C-DESIGNT", "enabled": true, "order": 180, "source": "confluence",
+    "conditions": { "title_re": "\\b(architecture|design (doc|document|spec|specification)|adr[- ]?\\d+)\\b" },
+    "category": "design_architecture",
+    "rationale": "[ASSUMED naming convention] Design and architecture pages recognised by title."
+  },
+  {
+    "id": "R-ANY-DESIGNLABEL", "enabled": true, "order": 190, "source": "any",
+    "conditions": { "labels_any": ["architecture", "design", "adr"] },
+    "category": "design_architecture",
+    "rationale": "[ASSUMED label names] Explicit design labelling (G4)."
+  },
+  {
+    "id": "R-FALLBACK", "enabled": true, "order": 999, "source": "any",
+    "conditions": {},
+    "category": "change_history",
+    "rationale": "Catch-all: general work items (Feature, Task, Epic) and unrecognised pages. G6 treats a match on this rule id as 'unclassified'."
+  }
+]

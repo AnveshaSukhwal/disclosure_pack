@@ -37,3 +37,10 @@ npm start      (dev mode with mocked bridge; use ?module=jira:adminPage etc.)
 
 ## Deploy
 npm run build (in static/hello-world), then forge deploy and forge install.
+
+### M2 Day 5 demo data
+
+Run `npm run demo:seed` for a fictional two-release dataset (70 issues, 10 pages)
+through the capture and gap engine. `npm run demo:reset` restores the local baseline.
+See [M2 Day 5](docs/M2-DAY5.md) for expected findings, optional Atlassian source
+seeding/reset, and the manual live-site setup checklist.

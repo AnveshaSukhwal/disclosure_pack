@@ -21,6 +21,10 @@
     "test:m2": "vitest run src",
     "test:spike": "npm --prefix spike test && npm --prefix spike run typecheck",
     "test:m3": "node --test m3-demo/tests/*.test.mjs m3-demo/standalone/test.mjs",
-    "build:ui": "npm --prefix static/hello-world run build"
+    "build:ui": "npm --prefix static/hello-world run build",
+    "demo:seed": "node scripts/demo/cli.mjs seed",
+    "demo:reset": "node scripts/demo/cli.mjs reset",
+    "demo:site:seed": "node scripts/demo/cli.mjs site-seed",
+    "demo:site:reset": "node scripts/demo/cli.mjs site-reset"
   }
 }

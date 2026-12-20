@@ -50,3 +50,6 @@ Thumbs.db
 
 
 /.forge/
+
+# Generated M2 demo artifacts and local site-operation journals
+/.demo/

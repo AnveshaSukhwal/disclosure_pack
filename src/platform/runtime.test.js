@@ -39,8 +39,27 @@ vi.mock('@forge/resolver', () => ({ default: class {
 
 import { repo, enqueueCapture } from './runtime.js';
 import { handler, onAsyncJob } from '../index.js';
+import { filtersToContract, releaseArgs } from '../../static/hello-world/src/contractAdapters.js';
 
 const response = body => ({ ok: true, status: 200, json: async () => body });
+
+it('preserves evidence filtering through the team UI contract adapters and legacy callers', async () => {
+  const releases = await handler.getReleases({ payload: {} });
+  const observedSources = new Set();
+  for (const release of releases) {
+    const args = releaseArgs(release.version);
+    const all = await handler.getEvidence({ payload: args });
+    for (const source of new Set(all.map(item => item.source))) {
+      observedSources.add(source);
+      const expected = all.filter(item => item.source === source);
+      for (const filters of [{ source }, filtersToContract({ source })]) {
+        expect(await handler.getEvidence({ payload: { ...args, filters } })).toEqual(expected);
+      }
+    }
+    expect(await handler.getEvidence({ payload: { ...args, filters: filtersToContract({ source: 'All' }) } })).toEqual(all);
+  }
+  expect([...observedSources].sort()).toEqual(['Bitbucket', 'Confluence', 'Jira']);
+});
 const release = { id: 'rel-real', product: 'Device', version: '1', status: 'shipped', shippedAt: '2026-12-01T00:00:00Z',
   scope: { fixVersions: ['1'], epics: [], labels: [] } };
 beforeEach(async () => {

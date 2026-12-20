@@ -144,12 +144,18 @@ resolver.define('getReleaseSummary', ({ payload }) => {
 resolver.define('getEvidence', ({ payload }) => {
   const version = payload && payload.version ? payload.version : releases[0].version;
   const filters = (payload && payload.filters) || {};
-  const source = filters.source || 'All';
+  // The UI adapter sends contract source codes, while the sample records and
+  // older callers use display labels. Normalize both at the resolver boundary.
+  const sourceCode = value => {
+    const code = String(value || 'All').toLowerCase();
+    return code === 'bitbucket' ? 'external' : code;
+  };
+  const source = sourceCode(filters.source);
   const category = filters.category || 'All';
 
   return evidenceItems.filter((item) => {
     const matchesRelease = item.release === version;
-    const matchesSource = source === 'All' || item.source === source;
+    const matchesSource = source === 'all' || sourceCode(item.source) === source;
     const matchesCategory = category === 'All' || item.category === category;
     return matchesRelease && matchesSource && matchesCategory;
   }).map(publicEvidence);

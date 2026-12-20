@@ -15,6 +15,7 @@ import {
   requireActor,
   requireRole,
 } from './platform/runtime.js';
+import { createLiveResolverBridge } from './platform/liveBridge.js';
 import { classificationCode, createFixtureControls, publicEvidence } from './m3.js';
 import {
   EVIDENCE_CATEGORIES,
@@ -75,6 +76,7 @@ function computeReleaseStats(version) {
 }
 
 const controls = createFixtureControls({ evidenceItems, holds, gaps });
+const liveBridge = createLiveResolverBridge({ repo, auditLogger });
 
 function actor(context) {
   return requireActor(context);
@@ -113,7 +115,9 @@ function buildIssueStatus(issueKey) {
   };
 }
 
-resolver.define('getReleases', () => {
+resolver.define('getReleases', async () => {
+  const live = await liveBridge.getLiveReleases();
+  if (live) return live;
   return releases.map((rel) => {
     const stats = computeReleaseStats(rel.version);
     return {
@@ -129,8 +133,11 @@ resolver.define('getReleases', () => {
   });
 });
 
-resolver.define('getReleaseSummary', ({ payload }) => {
-  const version = payload && payload.version ? payload.version : releases[0].version;
+resolver.define('getReleaseSummary', async ({ payload }) => {
+  const live = await liveBridge.getLiveReleaseSummary(payload);
+  if (live) return live;
+  const version = (payload && (payload.version || (payload.releaseId && String(payload.releaseId).replace(/^rel-/, ''))))
+    || releases[0].version;
   const release = findRelease(version);
   if (!release) {
     return null;
@@ -141,8 +148,11 @@ resolver.define('getReleaseSummary', ({ payload }) => {
   };
 });
 
-resolver.define('getEvidence', ({ payload }) => {
-  const version = payload && payload.version ? payload.version : releases[0].version;
+resolver.define('getEvidence', async ({ payload }) => {
+  const live = await liveBridge.getLiveEvidence(payload);
+  if (live) return live;
+  const version = (payload && (payload.version || (payload.releaseId && String(payload.releaseId).replace(/^rel-/, ''))))
+    || releases[0].version;
   const filters = (payload && payload.filters) || {};
   // The UI adapter sends contract source codes, while the sample records and
   // older callers use display labels. Normalize both at the resolver boundary.
@@ -161,20 +171,26 @@ resolver.define('getEvidence', ({ payload }) => {
   }).map(publicEvidence);
 });
 
-resolver.define('getEvidenceDetail', ({ payload }) => {
+resolver.define('getEvidenceDetail', async ({ payload }) => {
+  const live = await liveBridge.getLiveEvidenceDetail(payload);
+  if (live) return live;
   const id = payload && payload.id;
   const item = evidenceItems.find(record => record.id === id);
   return item ? publicEvidence(item) : null;
 });
 
-resolver.define('getGaps', ({ payload }) => {
-  const version = payload && payload.version ? payload.version : releases[0].version;
+resolver.define('getGaps', async ({ payload }) => {
+  const live = await liveBridge.getLiveGaps(payload);
+  if (live) return live;
+  const version = (payload && (payload.version || (payload.releaseId && String(payload.releaseId).replace(/^rel-/, ''))))
+    || releases[0].version;
   return gaps
     .filter((gap) => gap.release === version)
     .map((gap) => ({ ...gap }));
 });
 
-resolver.define('acknowledgeGap', ({ payload }) => {
+resolver.define('acknowledgeGap', async ({ payload, context }) => {
+  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: currentSettings });
   const id = payload && payload.id;
   const reason = payload && (payload.reason || payload.note)
     ? String(payload.reason || payload.note).trim()
@@ -183,6 +199,14 @@ resolver.define('acknowledgeGap', ({ payload }) => {
   if (reason.length < 10) {
     throw new Error('Acknowledgement reason must be at least 10 characters.');
   }
+
+  const liveUpdated = await liveBridge.acknowledgeLiveGap({
+    id,
+    reason,
+    actor: caller,
+    releaseId: payload && payload.releaseId ? payload.releaseId : null,
+  });
+  if (liveUpdated) return liveUpdated;
 
   const gap = gaps.find((item) => item.id === id);
   if (!gap) {
@@ -196,7 +220,8 @@ resolver.define('acknowledgeGap', ({ payload }) => {
   return { ...gap };
 });
 
-resolver.define('resolveGap', ({ payload }) => {
+resolver.define('resolveGap', async ({ payload, context }) => {
+  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: currentSettings });
   const id = payload && payload.id;
   const note = payload && payload.note ? String(payload.note).trim() : '';
   const evidenceId = payload && payload.evidenceId ? String(payload.evidenceId).trim() : '';
@@ -207,6 +232,15 @@ resolver.define('resolveGap', ({ payload }) => {
   if (!evidenceId) {
     throw new Error('Linked evidence record is required to resolve a potential gap.');
   }
+
+  const liveUpdated = await liveBridge.resolveLiveGap({
+    id,
+    note,
+    evidenceId,
+    actor: caller,
+    releaseId: payload && payload.releaseId ? payload.releaseId : null,
+  });
+  if (liveUpdated) return liveUpdated;
 
   const gap = gaps.find((item) => item.id === id);
   if (!gap) {
@@ -312,8 +346,10 @@ resolver.define('verifyBundle', ({ payload }) => {
       title: item.evidenceId, status: item.passed ? 'pass' : 'fail' })) };
 });
 
-resolver.define('getIssueEvidenceStatus', ({ payload }) => {
+resolver.define('getIssueEvidenceStatus', async ({ payload }) => {
   const issueKey = (payload && payload.issueKey) || 'MED-142';
+  const live = await liveBridge.getLiveIssueEvidenceStatus(issueKey);
+  if (live) return live;
   return buildIssueStatus(issueKey);
 });
 

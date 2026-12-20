@@ -46,4 +46,4 @@ export async function enqueueCapture(source, event) {
   return { status: 'queued', evidenceId: `${source}:${entity.id}` };
 }
 
-export { requireActor, requireRole } from './permissions.js';
+export { requireActor, requireReadOnlyAction, requireRole } from './permissions.js';

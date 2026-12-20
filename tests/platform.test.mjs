@@ -33,9 +33,11 @@ import {
   createJobRunner,
   createM2CollectorAdapter,
   createRepository,
+  requireReadOnlyAction,
   requireRole,
   withRetry429,
 } from '../src/platform/index.js';
+import { createLiveResolverBridge } from '../src/platform/liveBridge.js';
 
 test('all canonical /contracts fixtures pass runtime validators', () => {
   for (const r of FIXTURE_RELEASES) assert.equal(validateRelease(r).valid, true);
@@ -176,4 +178,79 @@ test('async job runner deduplicates by idempotencyKey and retries 429s', async (
   }, { baseDelayMs: 5 });
   assert.equal(resp.status, 200);
   assert.equal(calls, 2);
+});
+
+test('requireReadOnlyAction allows ROVO_ACTIONS and blocks non-allowlisted or unauthenticated calls', () => {
+  const ok = requireReadOnlyAction({ accountId: 'acct-counsel-1' }, 'getReleaseSummary');
+  assert.equal(ok.readOnly, true);
+  assert.equal(ok.role, ROLES.ROVO_READONLY);
+
+  assert.throws(
+    () => requireReadOnlyAction({ accountId: 'acct-counsel-1' }, 'releaseHold'),
+    /not an allowlisted read-only/
+  );
+  assert.throws(
+    () => requireReadOnlyAction({}, 'listGaps'),
+    /Authentication required/
+  );
+});
+
+test('live resolver bridge serves real repo data (version/releaseId, ledger details, protected masking) and scales to 520+ items', async () => {
+  const driver = createInMemoryDriver();
+  const repo = createRepository(driver);
+  const auditLogger = createAuditLogger(driver);
+  const bridge = createLiveResolverBridge({ repo, auditLogger });
+
+  // Empty repo falls back to null so fixture demo mode stays intact.
+  assert.equal(await bridge.getLiveReleases(), null);
+
+  await repo.saveRelease(FIXTURE_RELEASES[0]);
+  await repo.upsertEvidence(FIXTURE_EVIDENCE[0]); // public Jira defect
+  await repo.upsertEvidence(FIXTURE_EVIDENCE[1]); // trade_secret Confluence doc
+  await repo.appendLedgerEntry({
+    evidenceId: FIXTURE_EVIDENCE[0].id,
+    event: 'captured',
+    actor: 'system',
+    contentHash: FIXTURE_EVIDENCE[0].contentHash,
+  });
+  await repo.upsertGap(FIXTURE_GAPS[0]);
+
+  // Accepts both releaseId and version.
+  const summaryById = await bridge.getLiveReleaseSummary({ releaseId: 'rel-2.4' });
+  const summaryByVer = await bridge.getLiveReleaseSummary({ version: '2.4' });
+  assert.equal(summaryById.totalEvidence, 2);
+  assert.equal(summaryByVer.totalEvidence, 2);
+  assert.equal(summaryById.openGaps, 1);
+
+  // Protected item stays in index with masked title.
+  const list = await bridge.getLiveEvidence({ releaseId: 'rel-2.4' });
+  assert.equal(list.length, 2);
+  const secretRow = list.find((e) => e.id === FIXTURE_EVIDENCE[1].id);
+  assert.equal(secretRow.title, NOTICES.PROTECTED_INDEX_MARKER);
+
+  // Evidence detail includes real ledger entries for non-protected items.
+  const detail = await bridge.getLiveEvidenceDetail({ id: FIXTURE_EVIDENCE[0].id });
+  assert.equal(detail.ledger.length, 1);
+  assert.equal(detail.ledger[0].seq, 1);
+
+  // Gap acknowledge persists and writes an audit record.
+  const acked = await bridge.acknowledgeLiveGap({
+    id: FIXTURE_GAPS[0].id,
+    reason: 'Reviewed with safety lead; risk sign-off pending formal approval.',
+    actor: 'acct-legal-1',
+    releaseId: 'rel-2.4',
+  });
+  assert.equal(acked.status, 'acknowledged');
+
+  // 520-item load test across cursor pagination.
+  for (let i = 0; i < 520; i += 1) {
+    await repo.upsertEvidence({
+      ...FIXTURE_EVIDENCE[0],
+      id: `jira:LOAD-${i}`,
+      sourceId: `LOAD-${i}`,
+      title: `Load test item ${i}`,
+    });
+  }
+  const allEvidence = await bridge.getLiveEvidence({ releaseId: 'rel-2.4' });
+  assert.equal(allEvidence.length, 522);
 });

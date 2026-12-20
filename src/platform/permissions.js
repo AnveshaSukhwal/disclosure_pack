@@ -11,6 +11,7 @@
  */
 
 import { ROLES } from '../../contracts/constants.js';
+import { ROVO_ACTIONS } from '../../contracts/interfaces.js';
 
 /**
  * Extracts and validates the authenticated Atlassian accountId from Forge's
@@ -108,4 +109,34 @@ export function requireRole(context, allowedRoles, options = {}) {
   }
 
   return { actor, roles };
+}
+
+/**
+ * Dedicated authorization guard for read-only Rovo / MCP actions (M5).
+ *
+ * Enforces:
+ * 1. Action name MUST be explicitly allowlisted in `ROVO_ACTIONS` with `readOnly: true`.
+ * 2. Caller MUST be authenticated (non-empty `context.accountId`) unless running in
+ *    explicit system/test mode with `allowAnonymousReadOnly: false` (default).
+ * 3. Always returns `{ actor, role: ROLES.ROVO_READONLY, action }` so downstream
+ *    handlers know they are executing under strict read-only constraints.
+ *
+ * @param {Object} context - Forge / Rovo action context
+ * @param {string} actionName - One of Object.keys(ROVO_ACTIONS)
+ * @returns {{ actor: string, role: string, action: string, readOnly: true }}
+ */
+export function requireReadOnlyAction(context, actionName) {
+  const spec = actionName ? ROVO_ACTIONS[actionName] : null;
+  if (!spec || spec.readOnly !== true) {
+    throw new Error(
+      `Forbidden: '${actionName || 'unknown'}' is not an allowlisted read-only Rovo/MCP action.`
+    );
+  }
+  const actor = requireActor(context);
+  return {
+    actor,
+    role: ROLES.ROVO_READONLY,
+    action: actionName,
+    readOnly: true,
+  };
 }

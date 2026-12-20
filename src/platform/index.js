@@ -17,7 +17,7 @@ import { createInMemoryDriver, createForgeKvsDriver } from './storageDriver.js';
 import { createRepository, createM2CollectorAdapter, computeLedgerEntryHash } from './repository.js';
 import { createAuditLogger } from './audit.js';
 import { createJobRunner, withRetry429 } from './asyncJobs.js';
-import { requireActor, requireRole, resolveUserRoles } from './permissions.js';
+import { requireActor, requireReadOnlyAction, requireRole, resolveUserRoles } from './permissions.js';
 import { ASYNC_JOB_TYPES } from '../../contracts/interfaces.js';
 
 export const storageDriver = createInMemoryDriver();
@@ -84,6 +84,7 @@ export {
   createJobRunner,
   withRetry429,
   requireActor,
+  requireReadOnlyAction,
   requireRole,
   resolveUserRoles,
 };

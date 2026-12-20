@@ -1,75 +1,54 @@
-# M1 Platform & Integration Lead — Progress Summary
+# M1 Platform & Integration Lead — Final Code Status & Team Handoff (M1–M5)
 
 **Owner:** M1 (Platform & Integration Lead)  
-**Updated:** 2026-12-19  
-**Scope:** Days 1–4 M1 foundation deliverables from the Codegeist 2026 build plan, synchronized with `origin/main` (including M3's `src/m3.js` and M4's `BundleWizard.js`) and M2's `origin/day2` trigger/collector work.
+**Updated:** 2026-12-21  
+**Status:** All M1 code, tests, security review, and Devpost architecture docs that can be completed without a local Forge deploy are **done**.
 
 ---
 
-## 1. What Was Built & Updated
+## 1. Completed M1 Deliverables
 
-### A. M2 Contract Reconciliation (`/contracts/adapters.js`)
-- Kept `/contracts` (`v1.0.0`) as the single canonical source of truth (already imported by M3 in `src/m3.js`).
-- Added [contracts/adapters.js](../contracts/adapters.js) (re-exported via [contracts/index.js](../contracts/index.js)) so M2's `spike/contracts.ts` draft types (`SourceRef`, `EvidenceItemDraft`, slug categories like `known_defects_risk_acceptance`, and uppercase events like `EVIDENCE_CREATED`) map cleanly into canonical `/contracts` entities without rewriting M2's spike or breaking M3/M4.
-
-### B. Forge Manifest Updates ([manifest.yml](../manifest.yml))
-- Preserved the registered App ID (`ari:cloud:ecosystem::app/6a8b5316-6205-4309-a42e-ab4818f295da`) and all 4 existing UI modules.
-- Added **M2's product event triggers**:
-  - `jira-evidence` → `on-jira` (`index.onJira`) for `created`, `updated`, `commented`, `deleted` issue events with `filter.ignoreSelf: true`.
-  - `conf-evidence` → `on-conf` (`index.onConf`) for `created`, `updated`, `trashed`, `deleted` page events with `filter.ignoreSelf: true`.
-- Added **M1's background job modules**:
-  - `disclosure-pack-job-consumer` (`consumer`, queue `disclosure-pack-jobs`) → `job-consumer` (`index.onAsyncJob`, `timeoutSeconds: 900`).
-  - `nightly-integrity-trigger` (`scheduledTrigger`, `interval: day`) → `nightly-integrity` (`index.onNightlyIntegrity`, `timeoutSeconds: 300`).
-- Updated **permissions.scopes** (minimal scopes principle):
-  - `read:jira-work`, `read:page:confluence`, `read:confluence-content.all`, `read:confluence-content.summary`, `storage:app`.
-  - Intentionally deferred `write:confluence-content` until M3's Confluence report publisher is wired.
-
-### C. Architecture Decision Record ([docs/ADR-001-storage-and-permissions.md](./ADR-001-storage-and-permissions.md))
-- Documented the **Forge KVS + Repository Abstraction** storage choice, key-prefix layout, role-based permission model (`viewer`, `project_admin`, `legal`, `rovo_readonly`), and the `.asUser()` vs `.asApp()` authorization matrix.
-
-### D. M1 Platform Layer (`src/platform/`)
-- [src/platform/storageDriver.js](../src/platform/storageDriver.js) — Pluggable driver interface with `createInMemoryDriver()` (working now with identical prefix + cursor pagination) and `createForgeKvsDriver({ kvs, WhereConditions })` (ready to bind `@forge/kvs` in one line once installed).
-- [src/platform/repository.js](../src/platform/repository.js) — Full `RepositoryPort` for all 6 entities + `AppSettings`, write-once immutable snapshots, SHA-256 hash-chained append-only `LedgerEntry` with optimistic concurrency (`expectedSeq`), `verifyLedgerIntegrity()`, and **`createM2CollectorAdapter(repo)`** matching M2's `src/repo.ts` (`last`, `put`, `add`).
-- [src/platform/permissions.js](../src/platform/permissions.js) — `requireActor`, `resolveUserRoles`, and `requireRole` (fails closed without `accountId`; explicitly blocks `rovo_readonly` from any mutating action).
-- [src/platform/audit.js](../src/platform/audit.js) — Append-only `createAuditLogger(driver)` for holds, bundles, settings, and integrity checks.
-- [src/platform/asyncJobs.js](../src/platform/asyncJobs.js) — Chunked, cursor-based, idempotent `createJobRunner` + `withRetry429` exponential backoff helper for Jira/Confluence rate limits.
-- [src/platform/index.js](../src/platform/index.js) — Platform singletons and default job handlers.
-
-### E. Entrypoints Wired in [src/index.js](../src/index.js)
-- Kept all 15 existing UI resolvers + M3 `controls` working without breaking M4's UI.
-- Added role checks and audit logging to `createHold`, `releaseHold`, and `generateBundle`.
-- Added `triggerReleaseSync` and `getJobStatus` resolvers.
-- Exported `onJira`, `onConf` (logging actor fields for M2 verification, recording snapshots + hash-chained ledger entries, and calling M3's `handleSourceDeletion` on delete/trash), `onAsyncJob`, and `onNightlyIntegrity`.
-
-### F. Tests & CI
-- [tests/platform.test.mjs](../tests/platform.test.mjs) — Unit tests covering `/contracts` validators, protected-item index markers, immutable snapshots, tamper-evident ledger verification, M2 adapter optimistic concurrency, permission/Rovo guardrails, idempotent async jobs, and `429` retry backoff.
-- [.github/workflows/ci.yml](../.github/workflows/ci.yml) — GitHub Actions CI running Node 24, `npm ci`, `node --test tests/platform.test.mjs`, and `static/hello-world` build on every push/PR to `main`.
+1. **Shared Contracts (`contracts/`):** Canonical v1 entities, validators, fixtures, cross-team interfaces (`RepositoryPort`, `ROVO_ACTIONS`, `RESOLVER_NAMES`), and M2 draft adapter (`contracts/adapters.js`).
+2. **Forge Manifest & Runtime (`manifest.yml`, `src/platform/runtime.js`):** App ID preserved, all 4 UI modules, M2 Jira/Confluence triggers, `@forge/events` queue (`disclosure-pack-jobs`, 900s, concurrency `limit: 1`), nightly `scheduledTrigger`, real `@forge/kvs` storage driver, and minimal scopes with zero external egress.
+3. **Platform Layer (`src/platform/`):**
+   - `storageDriver.js` — `ForgeKvsDriver` + `InMemoryDriver`.
+   - `repository.js` — Full `RepositoryPort`, write-once chunked immutable snapshots, SHA-256 hash-chained ledger with `verifyLedgerIntegrity()`, and `createM2CollectorAdapter`.
+   - `liveBridge.js` — Bridges `src/index.js` UI resolvers (`getReleases`, `getReleaseSummary`, `getEvidence`, `getEvidenceDetail` with `ledger`, `getGaps`, `acknowledgeGap`, `resolveGap`, `getIssueEvidenceStatus`) onto real Forge KVS `repo` (accepting both `version` and `releaseId`, masking protected items as `Protected, pending counsel`, and falling back cleanly to fixtures when no real release is registered yet).
+   - `permissions.js` — `requireActor`, `resolveUserRoles`, `requireRole`, and **`requireReadOnlyAction(context, actionName)`** (dedicated read-only guard for M5's Rovo/MCP actions).
+   - `audit.js` — Append-only audit logger.
+   - `asyncJobs.js` — Resumable chunked job runner with idempotency keys and `withRetry429`.
+4. **Tests & CI (`tests/platform.test.mjs`, `.github/workflows/ci.yml`):** Unit tests for all validators, ledger tampering detection, M2 optimistic concurrency, `requireReadOnlyAction`, `liveBridge` end-to-end flow, and a **520-item pagination load test**.
+5. **Documentation (`docs/`):**
+   - [docs/ADR-001-storage-and-permissions.md](./ADR-001-storage-and-permissions.md)
+   - [docs/M1-SECURITY-REVIEW.md](./M1-SECURITY-REVIEW.md)
+   - [docs/ARCHITECTURE-AND-RELEASE.md](./ARCHITECTURE-AND-RELEASE.md) (Devpost Architecture section + Day 6 production release runbook)
 
 ---
 
-## 2. Reply You Can Send M2 Right Now
+## 2. Remaining Work Across the Entire Team (M1–M5)
 
-> Hey M2! I pulled `main` and reviewed your `spike/contracts.ts`, `origin/day2`, and manifest snippet. Here's where we stand:
-> 1. **`/contracts` (`v1.0.0`) is canonical on `main`** (M3 already imports it). To avoid making you rewrite your spike, I added `contracts/adapters.js` (`fromM2Draft`, `normalizeCategory`, `normalizeLedgerEvent`, `buildEvidenceId`) and **`m2RepoAdapter`** in `src/platform/index.js` matching your exact `{ last, put, add }` interface with optimistic `seq` concurrency.
-> 2. **`manifest.yml` is updated** with your `jira-evidence` and `conf-evidence` triggers (`ignoreSelf: true`), `on-jira` / `on-conf` handlers (`index.onJira` / `index.onConf` logging actor fields for your payload check), plus M1's async queue consumer and nightly integrity trigger.
-> 3. **Scopes:** I added `read:confluence-content.all`, `read:confluence-content.summary`, and `storage:app`. I held off on `write:confluence-content` for minimal-scopes security until M3's Confluence report writer is wired.
+### M1 — Platform & Integration Lead (You)
+- [ ] Push this M1 commit to `main` and verify GitHub Actions CI passes green.
+- [ ] Merge M5's Rovo module (and any final M3 scopes) into `manifest.yml` as soon as they open PRs.
+- [ ] Run Day 6 production deploy (`forge lint` → `forge deploy --non-interactive -e production` → `forge install --upgrade`), generate the judge install link, run clean-site smoke test, and tag `v1.0.0`.
 
----
+### M2 — Evidence Engine Engineer *(Mostly Done!)*
+- [x] Collectors, canonical SHA-256 hash ledger, chunked backfill, G1–G8 gap engine, and Day 5 demo seed/reset scripts are all merged on `main`.
+- [ ] Rehearse the one-command demo seed/reset on the shared integration/demo site and fix any live-site bugs found during smoke testing.
+- [ ] Confirm rule reference / docs for Devpost if M5 needs them.
 
-## 3. What Still Needs Your Local Node/Forge Install
+### M3 — Legal Controls & Bundle Engineer *(Action Needed!)*
+- [ ] Wire durable storage holds & `ASSEMBLE_BUNDLE` handler into `src/platform/runtime.js` (currently `ASSEMBLE_BUNDLE` throws `"Durable bundle assembly is not yet registered by M3."` and `src/m3.js` runs on fixture arrays).
+- [ ] Confirm **immediately** whether `write:page:confluence` (v2 Confluence report page) or `write:jira-work` (Jira "Disclosure Request" issue) is needed in `manifest.yml` before the final deploy.
+- [ ] Finalize the legal limitations / threat model copy for Devpost and support demo rehearsal.
 
-Because `node`, `npm`, and `forge` are not yet installed on this laptop:
-1. **Run unit tests & build locally** once Node 24 LTS is installed:
-   ```powershell
-   npm install
-   node --test tests/platform.test.mjs
-   cd static/hello-world; npm install; npm run build; cd ../..
-   ```
-2. **Validate manifest & deploy/upgrade** (scopes changed, so use `--upgrade` after deploying!):
-   ```powershell
-   forge lint
-   forge deploy --non-interactive -e development
-   forge install --non-interactive --upgrade --site <your-site>.atlassian.net --product jira --environment development
-   forge install --non-interactive --upgrade --site <your-site>.atlassian.net --product confluence --environment development
-   ```
-3. **Bind real Forge KVS** once `@forge/kvs` is installed (`npm install @forge/kvs @forge/events`): swap `createInMemoryDriver()` → `createForgeKvsDriver({ kvs, WhereConditions })` in [src/platform/index.js](../src/platform/index.js).
+### M4 — Experience Engineer *(Nearly Done!)*
+- [x] All 4 Forge modules, `BundleWizard.js`, and `contractAdapters.js` are merged on `main`.
+- [ ] Verify the UI end-to-end against M1's newly wired live `repo` bridge (especially `EvidenceDrawer` showing `ledger` entries and live `v2.4` seeded data).
+- [ ] Polish loading/empty/error states, confirm disclaimer visibility on every screen, and capture clean UI screenshots + clips for M5's 3-minute video.
+
+### M5 — AI & Story Lead *(URGENT — Nothing on `main` Yet!)*
+- [ ] **Push the Rovo Counsel Assistant (`rovo:agent` + read-only actions)** to GitHub and open a PR for M1 to merge into `manifest.yml` (use `requireReadOnlyAction` from `src/platform/permissions.js` or `runtime.js`).
+- [ ] Verify the 30-prompt golden test set (including prompt-injection refusals, citations, and readiness disclaimer).
+- [ ] *(Should-have)* Decide go/no-go on `rovo:mcp` module (cut Teamwork Graph stretch if behind).
+- [ ] Record & edit the 3-minute demo video, assemble Devpost submission text (using M1's `docs/ARCHITECTURE-AND-RELEASE.md`), and submit before **Tue Dec 22, 12:00 PM PT (~1:30 AM IST Dec 23)**.

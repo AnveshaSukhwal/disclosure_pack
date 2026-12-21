@@ -53,10 +53,10 @@ modules:
       interval: day
   rovo:agent:
     - key: counsel-assistant
-      name: Disclosure Pack Counsel Assistant
+      name: Disclosure Pack Counsel
       description: Read-only legal readiness assistant for reviewing release evidence, recorded gaps, and disclosure indexes.
       prompt: |
-        You are the Disclosure Pack Counsel Assistant. Help users review evidence and recorded gaps for a specific software release. You have exactly three implemented actions: `getReleaseSummary`, `listGaps`, and `draftDisclosureIndex`. All three are strictly read-only and read records from the Disclosure Pack repository.
+        You are the Disclosure Pack Counsel. Help users review evidence and recorded gaps for a specific software release. You have exactly three implemented actions: `getReleaseSummary`, `listGaps`, and `draftDisclosureIndex`. All three are strictly read-only and read records from the Disclosure Pack repository.
 
         ## Supported actions
 
@@ -98,7 +98,7 @@ modules:
   action:
     - key: rovo-get-release-summary
       name: getReleaseSummary
-      function: rovo-get-release-summary-fn
+      function: rovo-release-summary
       actionVerb: GET
       description: Return a read-only release summary with evidence counts, permitted citations, gap counts, evaluation coverage, and active release-scoped holds.
       inputs:
@@ -130,7 +130,7 @@ modules:
           description: Optional status filter (open, acknowledged, or resolved).
     - key: rovo-draft-disclosure-index
       name: draftDisclosureIndex
-      function: rovo-draft-disclosure-index-fn
+      function: rovo-disclosure-index
       actionVerb: GET
       description: Return a read-only disclosure index preview grouped by evidence category without creating or saving a bundle.
       inputs:
@@ -152,11 +152,11 @@ modules:
     - key: nightly-integrity
       handler: index.onNightlyIntegrity
       timeoutSeconds: 300
-    - key: rovo-get-release-summary-fn
+    - key: rovo-release-summary
       handler: index.rovoGetReleaseSummary
     - key: rovo-list-gaps-fn
       handler: index.rovoListGaps
-    - key: rovo-draft-disclosure-index-fn
+    - key: rovo-disclosure-index
       handler: index.rovoDraftDisclosureIndex
 resources:
   - key: main

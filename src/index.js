@@ -18,6 +18,11 @@ import {
 import { createLiveResolverBridge } from './platform/liveBridge.js';
 import { classificationCode, createFixtureControls, publicEvidence } from './m3.js';
 import {
+  draftDisclosureIndex as m5DraftDisclosureIndex,
+  getReleaseSummary as m5GetReleaseSummary,
+  listGaps as m5ListGaps,
+} from './m5.js';
+import {
   EVIDENCE_CATEGORIES,
   SLA_BOUNDS,
   TRADE_SECRET_CLASSIFICATIONS,
@@ -554,8 +559,10 @@ resolver.define('triggerReleaseSync', async ({ payload, context }) => {
   const release = await repo.getRelease(releaseId);
   if (!release) throw new Error('Register the release and its scope in the repository before syncing.');
   const idempotencyKey = `backfill:${releaseId}:${new Date().toISOString().slice(0, 13)}`;
-  return jobRunner.enqueue({ jobId: randomUUID(), jobType: ASYNC_JOB_TYPES.BACKFILL_RELEASE,
+  const queued = await jobRunner.enqueue({ jobId: randomUUID(), jobType: ASYNC_JOB_TYPES.BACKFILL_RELEASE,
     idempotencyKey, releaseId, requestedBy: caller });
+  // Expose jobId at top level as well so UI polling (SyncPanel) can read either shape.
+  return { ...queued, jobId: queued?.job?.jobId ?? null };
 });
 
 resolver.define('getJobStatus', async ({ payload, context }) => {
@@ -612,4 +619,29 @@ export async function onNightlyIntegrity() {
   });
   console.log('NIGHTLY_INTEGRITY', JSON.stringify(result));
   return result;
+}
+
+// ============================================================================
+// M5 Read-Only Rovo Counsel Assistant Action Entrypoints
+// ============================================================================
+
+function normalizeRovoInvocation(payload, context) {
+  const inputs = (payload && payload.context && payload.context.inputs) || payload || {};
+  const effectiveContext = context || (payload && payload.context) || {};
+  return { inputs, effectiveContext };
+}
+
+export async function rovoGetReleaseSummary(payload, context) {
+  const { inputs, effectiveContext } = normalizeRovoInvocation(payload, context);
+  return m5GetReleaseSummary(inputs, effectiveContext);
+}
+
+export async function rovoListGaps(payload, context) {
+  const { inputs, effectiveContext } = normalizeRovoInvocation(payload, context);
+  return m5ListGaps(inputs, effectiveContext);
+}
+
+export async function rovoDraftDisclosureIndex(payload, context) {
+  const { inputs, effectiveContext } = normalizeRovoInvocation(payload, context);
+  return m5DraftDisclosureIndex(inputs, effectiveContext);
 }

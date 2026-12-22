@@ -152,12 +152,25 @@ async function computeLiveReleaseStats(repo, releaseId) {
 }
 
 /**
+ * Returns true if the repository contains any live captured evidence, holds,
+ * or bundles (so empty pre-sync release shells fall back cleanly to fixtures).
+ */
+async function hasAnyLiveRecords(repo) {
+  const [evPage, holds, bundles] = await Promise.all([
+    repo.listEvidence({ limit: 1 }),
+    repo.listHolds(),
+    repo.listBundles(),
+  ]);
+  return evPage.items.length > 0 || holds.length > 0 || bundles.length > 0;
+}
+
+/**
  * Creates live-storage resolver helpers bound to `repo` and `auditLogger`.
  */
 export function createLiveResolverBridge({ repo, auditLogger }) {
   async function getLiveReleases() {
     const stored = await repo.listReleases();
-    if (!stored.length) return null;
+    if (!stored.length || !(await hasAnyLiveRecords(repo))) return null;
 
     return Promise.all(
       stored.map(async (rel) => {
@@ -176,7 +189,7 @@ export function createLiveResolverBridge({ repo, auditLogger }) {
 
   async function getLiveReleaseSummary(payload) {
     const stored = await repo.listReleases();
-    if (!stored.length) return null;
+    if (!stored.length || !(await hasAnyLiveRecords(repo))) return null;
 
     const ref = resolveReleaseRef(payload, stored[0]);
     const release = stored.find((r) => r.id === ref.releaseId || r.version === ref.version);
@@ -195,7 +208,7 @@ export function createLiveResolverBridge({ repo, auditLogger }) {
 
   async function getLiveEvidence(payload) {
     const stored = await repo.listReleases();
-    if (!stored.length) return null;
+    if (!stored.length || !(await hasAnyLiveRecords(repo))) return null;
 
     const ref = resolveReleaseRef(payload, stored[0]);
     const filters = (payload && payload.filters) || {};
@@ -214,7 +227,7 @@ export function createLiveResolverBridge({ repo, auditLogger }) {
 
   async function getLiveGaps(payload) {
     const stored = await repo.listReleases();
-    if (!stored.length) return null;
+    if (!stored.length || !(await hasAnyLiveRecords(repo))) return null;
     const ref = resolveReleaseRef(payload, stored[0]);
     return repo.listGapsByRelease(ref.releaseId);
   }

@@ -38,6 +38,7 @@ import {
   withRetry429,
 } from '../src/platform/index.js';
 import { createLiveResolverBridge } from '../src/platform/liveBridge.js';
+import { createDurableControls } from '../src/platform/durableM3.js';
 
 test('all canonical /contracts fixtures pass runtime validators', () => {
   for (const r of FIXTURE_RELEASES) assert.equal(validateRelease(r).valid, true);
@@ -253,4 +254,54 @@ test('live resolver bridge serves real repo data (version/releaseId, ledger deta
   }
   const allEvidence = await bridge.getLiveEvidence({ releaseId: 'rel-2.4' });
   assert.equal(allEvidence.length, 522);
+});
+
+test('durableM3 persists holds, classifications, bundles, and SHA-256 verification consistently across Holds and Bundle', async () => {
+  const driver = createInMemoryDriver();
+  const repo = createRepository(driver);
+  const auditLogger = createAuditLogger(driver);
+  const durable = createDurableControls({ repo, auditLogger });
+  const bridge = createLiveResolverBridge({ repo, auditLogger });
+
+  await repo.saveRelease(FIXTURE_RELEASES[0]);
+  await repo.upsertEvidence(FIXTURE_EVIDENCE[0]);
+  await repo.upsertEvidence(FIXTURE_EVIDENCE[1]);
+  await repo.upsertGap(FIXTURE_GAPS[0]);
+
+  // Create hold on rel-2.4 -> both Release Summary and generated Bundle MUST report activeHolds === 1.
+  const hold = await durable.createHold({
+    name: 'v2.4 Counsel Review Hold',
+    scope: { type: 'release', releaseId: 'rel-2.4', jql: null, label: null },
+    reason: 'Preserving point-in-time snapshot before disclosure.',
+    actor: 'acct-legal-1',
+  });
+  assert.equal(hold.snapshotCount, 2);
+
+  const summary = await bridge.getLiveReleaseSummary({ version: '2.4' });
+  assert.equal(summary.activeHolds, 1);
+
+  const bundle = await durable.generateBundle({
+    releaseId: 'rel-2.4',
+    holdId: hold.id,
+    actor: 'acct-legal-1',
+  });
+  assert.equal(bundle.activeHoldsCount, 1);
+  assert.equal(bundle.evidenceCount, 2);
+  assert.ok(bundle.artifacts.manifest);
+  assert.ok(bundle.artifacts.csv);
+
+  // Verification succeeds against persisted immutable snapshot.
+  const verifyPass = await durable.verifyBundleIntegrity(bundle.id);
+  assert.equal(verifyPass.verified, true);
+  assert.equal(verifyPass.items.length, 2);
+
+  // Release hold -> activeHolds drops to 0.
+  const released = await durable.releaseHold({
+    holdId: hold.id,
+    releaseReason: 'Matter resolved by legal counsel.',
+    actor: 'acct-legal-1',
+  });
+  assert.equal(released.status, 'released');
+  const summaryAfter = await bridge.getLiveReleaseSummary({ version: '2.4' });
+  assert.equal(summaryAfter.activeHolds, 0);
 });

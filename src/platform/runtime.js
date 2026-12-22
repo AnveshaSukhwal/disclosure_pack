@@ -4,6 +4,7 @@ import { createForgeKvsDriver } from './storageDriver.js';
 import { createRepository } from './repository.js';
 import { createAuditLogger } from './audit.js';
 import { createJobRunner } from './asyncJobs.js';
+import { createDurableControls } from './durableM3.js';
 import { ASYNC_JOB_TYPES } from '../../contracts/interfaces.js';
 import { createScopeSource } from '../backfill/source.js';
 import { createBackfillHandler } from '../backfill/run.js';
@@ -16,6 +17,7 @@ import { cf } from '../collectors/confluence.js';
 export const storageDriver = createForgeKvsDriver({ kvs, WhereConditions });
 export const repo = createRepository(storageDriver);
 export const auditLogger = createAuditLogger(storageDriver);
+export const durableControls = createDurableControls({ repo, auditLogger });
 const queue = new Queue({ key: 'disclosure-pack-jobs' });
 
 // All M2 source capture and backfill writes in this installation are serialized.
@@ -27,9 +29,13 @@ export const jobHandlers = {
   async [ASYNC_JOB_TYPES.VERIFY_LEDGER](job) {
     return { done: true, nextCursor: null, summary: await repo.verifyLedgerIntegrity(job.params?.evidenceId ?? null) };
   },
-  async [ASYNC_JOB_TYPES.ASSEMBLE_BUNDLE]() {
-    // M3 owns this handler. Never report a successful bundle for a stub.
-    throw new Error('Durable bundle assembly is not yet registered by M3.');
+  async [ASYNC_JOB_TYPES.ASSEMBLE_BUNDLE](job) {
+    const bundle = await durableControls.generateBundle({
+      releaseId: job.releaseId,
+      holdId: job.params?.holdId ?? null,
+      actor: job.requestedBy || 'system',
+    });
+    return { done: true, nextCursor: null, summary: { bundleId: bundle.id, manifestHash: bundle.manifestHash } };
   },
 };
 export const jobRunner = createJobRunner({ driver: storageDriver, handlers: jobHandlers, enqueueNextChunk: push });

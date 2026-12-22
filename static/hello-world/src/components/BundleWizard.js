@@ -96,7 +96,7 @@ function bundleWizardReducer(state, action) {
       return {
         ...state,
         step: 'generating',
-        progressMessage: `Collecting sample evidence for release v${state.selectedVersion}...`,
+        progressMessage: `Collecting verified evidence for release v${state.selectedVersion}...`,
         progressPercent: 25,
         verification: null,
         errorMessage: '',

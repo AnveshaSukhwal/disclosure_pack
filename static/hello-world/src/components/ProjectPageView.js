@@ -10,29 +10,15 @@ import {
   getSettings,
 } from '../api';
 import SyncPanel from '../SyncPanel';
-import AdminPageView from './AdminPageView';
 import BarChart from './BarChart';
 import BundleWizard from './BundleWizard';
-import ConfluenceBylineView from './ConfluenceBylineView';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
 import EvidenceDrawer from './EvidenceDrawer';
 import GapsView from './GapsView';
 import HoldsView from './HoldsView';
-import IssuePanelView from './IssuePanelView';
 import LoadingState from './LoadingState';
 import OnboardingChecklist from './OnboardingChecklist';
-
-const MODULE_VIEWS = [
-  { key: 'projectPage', label: 'Project page' },
-  { key: 'adminPage', label: 'Admin page' },
-  { key: 'issuePanel', label: 'Issue panel' },
-  { key: 'confluenceByline', label: 'Confluence byline' },
-];
-
-const SAMPLE_ISSUE_KEY = 'MED-142';
-const SAMPLE_PAGE_ID = 'DOC-01';
-const SAMPLE_SPACE_KEY = 'ENG';
 
 const screens = ['Dashboard', 'Evidence', 'Gaps', 'Holds', 'Bundle'];
 
@@ -53,8 +39,7 @@ function getInitialScreen() {
   return 'Dashboard';
 }
 
-function ProjectPageView({ context, demoMode = false }) {
-  const [activeModuleView, setActiveModuleView] = useState('projectPage');
+function ProjectPageView({ demoMode = false }) {
   const [activeScreen, setActiveScreen] = useState(getInitialScreen);
   const [releases, setReleases] = useState([]);
   const [selectedRelease, setSelectedRelease] = useState('2.4');
@@ -107,7 +92,7 @@ function ProjectPageView({ context, demoMode = false }) {
       getEvidence(selectedRelease, { source: sourceFilter }),
       getSettings(),
       getGaps(selectedRelease),
-      getHolds(),
+      getHolds(selectedRelease),
       getBundles(selectedRelease),
     ])
       .then(([summaryData, evidenceData, settingsData, gapsData, holdsData, bundlesData]) => {
@@ -116,39 +101,41 @@ function ProjectPageView({ context, demoMode = false }) {
         const safeEvidence = Array.isArray(evidenceData) ? evidenceData : [];
         setEvidenceItems(safeEvidence);
 
-        const scopeRules = (settingsData && settingsData.scopeRules) || {};
-        const hasSources =
-          (scopeRules.includeJiraProjects || []).length > 0 ||
-          (scopeRules.includeConfluenceSpaces || []).length > 0 ||
-          (scopeRules.includeBitbucketRepos || []).length > 0;
+        const isSampleMode = Boolean(summaryData && summaryData.isSample);
+        const hasLiveEvidence = !isSampleMode && safeEvidence.length > 0;
         const categoryMapping = (settingsData && settingsData.categoryMapping) || {};
         const hasMappings =
+          !Boolean(settingsData && settingsData.isSample) &&
           Object.keys(categoryMapping.jiraIssueTypes || {}).length > 0 &&
           Object.keys(categoryMapping.confluenceLabels || {}).length > 0;
         const safeGaps = Array.isArray(gapsData) ? gapsData : [];
         const reviewedGaps =
-          safeGaps.length === 0 ||
-          safeGaps.some((gap) => gap.status === 'Acknowledged' || gap.status === 'Resolved');
+          hasLiveEvidence &&
+          (safeGaps.length === 0 ||
+            safeGaps.some((gap) => gap.status === 'Acknowledged' || gap.status === 'Resolved'));
         const safeHolds = Array.isArray(holdsData) ? holdsData : [];
         const hasActiveHold = safeHolds.some((hold) => hold.status === 'Active');
         const safeBundles = Array.isArray(bundlesData) ? bundlesData : [];
         const hasGeneratedBundle = safeBundles.some(
-          (bundle) => bundle.status && bundle.status.toLowerCase().includes('generated')
+          (bundle) =>
+            !bundle.isSample &&
+            bundle.status &&
+            bundle.status.toLowerCase().includes('generated')
         );
 
         setOnboardingSteps([
           {
             id: 'connect-sources',
-            title: 'Connect evidence sources',
-            description: 'Jira, Confluence, and Bitbucket scopes configured.',
-            completed: hasSources,
+            title: 'Sync Jira & Confluence evidence',
+            description: 'Capture live Jira issues and Confluence pages for this release.',
+            completed: hasLiveEvidence,
             actionLabel: 'Review Evidence',
             targetScreen: 'Evidence',
           },
           {
             id: 'map-categories',
-            title: 'Map categories and rules',
-            description: 'Issue types and Confluence labels mapped to evidence categories.',
+            title: 'Configure category mappings',
+            description: 'Save Jira issue types and Confluence spaces in Disclosure Pack settings.',
             completed: hasMappings,
           },
           {
@@ -179,7 +166,7 @@ function ProjectPageView({ context, demoMode = false }) {
       })
       .catch(() => {
         if (active) {
-          setError('Unable to load sample release data.');
+          setError('Unable to load release data.');
         }
       })
       .finally(() => {
@@ -222,77 +209,12 @@ function ProjectPageView({ context, demoMode = false }) {
       )
     : [];
 
-  const realIssueKey =
-    context &&
-    context.extension &&
-    context.extension.issue &&
-    context.extension.issue.key;
-
-  const issuePreviewContext = {
-    ...(context || {}),
-    extension: {
-      ...((context && context.extension) || {}),
-      type: 'jira:issuePanel',
-      issue: {
-        ...((context && context.extension && context.extension.issue) || {}),
-        key: realIssueKey || SAMPLE_ISSUE_KEY,
-      },
-    },
-  };
-
-  const bylinePreviewContext = {
-    ...(context || {}),
-    extension: {
-      ...((context && context.extension) || {}),
-      type: 'confluence:contentBylineItem',
-      content: { id: SAMPLE_PAGE_ID, type: 'page' },
-      space: { key: SAMPLE_SPACE_KEY },
-    },
-  };
-
   return (
     <div className="dp-shell">
-      <div className="dp-view-bar" role="region" aria-label="Module view switcher">
-        <span className="dp-view-bar-label">View</span>
-        <div className="dp-view-bar-actions">
-          {MODULE_VIEWS.map((viewOption) => (
-            <button
-              key={viewOption.key}
-              type="button"
-              className="dp-view-bar-btn"
-              onClick={() => setActiveModuleView(viewOption.key)}
-              aria-current={activeModuleView === viewOption.key ? 'page' : undefined}
-            >
-              {viewOption.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {activeModuleView !== 'projectPage' && (
-        <p className="dp-preview-note">
-          <small>
-            Preview: in Jira this appears on a work item / admin settings / Confluence page.
-          </small>
-        </p>
-      )}
-
-      {activeModuleView === 'adminPage' && <AdminPageView context={context} />}
-
-      {activeModuleView === 'issuePanel' && (
-        <IssuePanelView context={issuePreviewContext} />
-      )}
-
-      {activeModuleView === 'confluenceByline' && (
-        <ConfluenceBylineView context={bylinePreviewContext} />
-      )}
-
-      {activeModuleView === 'projectPage' && (
-        <>
-          <header className="dp-header">
-            <h1>Disclosure Pack</h1>
-            <p>Evidence readiness for product releases</p>
-          </header>
+      <header className="dp-header">
+        <h1>Disclosure Pack</h1>
+        <p>Evidence readiness for product releases</p>
+      </header>
 
           <nav aria-label="Disclosure Pack sections">
             {screens.map((screen) => (
@@ -341,7 +263,7 @@ function ProjectPageView({ context, demoMode = false }) {
               onRetry={refreshAll}
             />
           ) : loading && !releaseSummary ? (
-            <LoadingState label="Loading sample release summary..." rows={4} />
+            <LoadingState label="Loading release summary..." rows={4} />
           ) : releaseSummary ? (
             <>
               <OnboardingChecklist
@@ -490,13 +412,11 @@ function ProjectPageView({ context, demoMode = false }) {
         <BundleWizard initialVersion={selectedRelease} demoMode={demoMode} />
       )}
 
-          <EvidenceDrawer
-            evidenceId={selectedEvidenceId}
-            onClose={handleCloseDrawer}
-            returnFocusRef={lastTriggerRef}
-          />
-        </>
-      )}
+      <EvidenceDrawer
+        evidenceId={selectedEvidenceId}
+        onClose={handleCloseDrawer}
+        returnFocusRef={lastTriggerRef}
+      />
     </div>
   );
 }

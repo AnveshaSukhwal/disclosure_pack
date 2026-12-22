@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { triggerReleaseSync, getJobStatus } from '../api';
+import {triggerReleaseSync, getJobStatus } from './api';
 
 const POLL_MS = 2000;
 const MAX_POLLS = 60; // about two minutes
@@ -51,6 +51,7 @@ export default function SyncPanel({ version, onDone }) {
   }
 
   return (
+    
     <section aria-labelledby="sync-heading">
       <h3 id="sync-heading">Evidence sync</h3>
       <p>

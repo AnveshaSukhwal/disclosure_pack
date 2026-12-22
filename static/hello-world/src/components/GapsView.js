@@ -6,6 +6,7 @@ import {
   openProductPath,
   resolveGap,
 } from '../api';
+import { GAP_RULE_LABELS } from '../contractConstants';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
 import LoadingState from './LoadingState';
@@ -347,6 +348,12 @@ function GapsView({ version, onInspectEvidence, onSummaryRefresh }) {
                     </td>
                     <td>
                       <div>{gap.title}</div>
+                        {gap.ruleId && (
+                            <div className="dp-field-hint">
+                              Rule {gap.ruleId}
+                              {GAP_RULE_LABELS[gap.ruleId] ? `: ${GAP_RULE_LABELS[gap.ruleId]}` : ''}
+                            </div>
+                          )}
                       <button
                         type="button"
                         className="dp-link-btn"
@@ -591,12 +598,12 @@ function GapsView({ version, onInspectEvidence, onSummaryRefresh }) {
         </table>
       )}
 
-      <p>
-        <small>
-          Sample gaps only. A gap means the information was not found in the
-          evidence checked.
-        </small>
-      </p>
+          <p>
+            <small>
+              {gaps.some((g) => g.isSample) ? 'Sample gaps shown are fictional. ' : ''}
+              A gap means the information was not found in the evidence checked.
+            </small>
+          </p>
     </main>
   );
 }

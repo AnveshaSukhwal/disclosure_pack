@@ -14,7 +14,9 @@ export async function authorizeBackfill(context, settings) {
     const response = await api.asUser().requestJira(
       route`/rest/api/3/mypermissions?projectKey=${project}&permissions=ADMINISTER_PROJECTS`,
     );
-    if (!response.ok) throw new Error(`Unable to verify project permission: HTTP ${response.status}`);
+    if (!response.ok) {
+  throw new Error(`Unable to verify permission for project ${project}: HTTP ${response.status}`);
+}
     const result = await response.json();
     if (!result.permissions?.ADMINISTER_PROJECTS?.havePermission) throw new Error('Project administrator permission is required for every configured project.');
   }

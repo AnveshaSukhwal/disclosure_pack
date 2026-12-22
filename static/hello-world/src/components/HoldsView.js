@@ -47,7 +47,7 @@ function HoldsView({ defaultRelease, onSummaryRefresh }) {
       })
       .catch(() => {
         if (active) {
-          setLoadError('Unable to load sample legal holds.');
+          setLoadError('Unable to load legal holds.');
         }
       })
       .finally(() => {
@@ -99,7 +99,7 @@ function HoldsView({ defaultRelease, onSummaryRefresh }) {
       setNameInput('');
       setReasonInput('');
       setFormErrors({});
-      setActionNotice(`Sample hold "${created.name}" created for v${created.release}.`);
+      setActionNotice(`Hold "${created.name}" created.`);
       if (onSummaryRefresh) {
         onSummaryRefresh();
       }
@@ -273,7 +273,7 @@ function HoldsView({ defaultRelease, onSummaryRefresh }) {
         <h3>Configured holds</h3>
 
         {loading ? (
-          <LoadingState label="Loading sample holds..." rows={3} />
+          <LoadingState label="Loading holds..." rows={3} />
         ) : holds.length === 0 ? (
           <EmptyState
             title="No holds configured"
@@ -304,6 +304,24 @@ function HoldsView({ defaultRelease, onSummaryRefresh }) {
                         {hold.reason && (
                           <div className="dp-field-hint">{hold.reason}</div>
                         )}
+                                                {typeof hold.snapshotCount === 'number' && (
+                          <div className="dp-field-hint">
+                            Snapshots preserved: {hold.snapshotCount}
+                          </div>
+                        )}
+                        {Array.isArray(hold.deletionAlerts) &&
+                          hold.deletionAlerts.length > 0 && (
+                            <ul className="dp-field-hint">
+                              {hold.deletionAlerts.map((alert) => (
+                                <li key={`${alert.evidenceId}-${alert.detectedAt}`}>
+                                  <span aria-hidden="true">▲ </span>
+                                  Source item {alert.sourceId} deleted on{' '}
+                                  {String(alert.detectedAt).slice(0, 10)};
+                                  last snapshot kept.
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                       </td>
                       <td>
                         <div>{hold.scope}</div>
@@ -394,7 +412,7 @@ function HoldsView({ defaultRelease, onSummaryRefresh }) {
 
       <p className="dp-mt-md">
         <small>
-          Sample holds only. A hold preserves a snapshot and does not prevent
+          A hold preserves a snapshot and does not prevent
           deletion of the original issue.
         </small>
       </p>

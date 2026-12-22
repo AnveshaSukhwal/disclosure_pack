@@ -9,6 +9,7 @@ import {
   getReleases,
   getSettings,
 } from '../api';
+import SyncPanel from '../SyncPanel';
 import AdminPageView from './AdminPageView';
 import BarChart from './BarChart';
 import BundleWizard from './BundleWizard';
@@ -66,7 +67,6 @@ function ProjectPageView({ context, demoMode = false }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
-
   const lastTriggerRef = useRef(null);
 
   const refreshAll = useCallback(() => {
@@ -311,6 +311,7 @@ function ProjectPageView({ context, demoMode = false }) {
         <main id="main-content" tabIndex={-1}>
           <h2>Release overview</h2>
           <WhyNowNote />
+          <SyncPanel version={selectedRelease} onDone={refreshAll} />
 
 {/* Release selector yahan pehle se hoga */}
           <div className="dp-controls">

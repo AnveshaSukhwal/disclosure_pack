@@ -152,13 +152,19 @@ function EvidenceDrawer({ evidenceId, onClose, returnFocusRef }) {
           {detail && !loading && (
             <>
               <dl className="dp-detail-list">
-                <div>
-                  <dt>Source ID</dt>
-                  <dd>{detail.id}</dd>
-                </div>
+                  {detail.deletedInSource && (
+                    <div>
+                      <dt>Source status</dt>
+                      <dd>
+                        <span className="dp-badge dp-badge--high">
+                          <span aria-hidden="true">▲ </span>Deleted in source
+                        </span>
+                      </dd>
+                    </div>
+                  )}
                 <div>
                   <dt>Release</dt>
-                  <dd>v{detail.release}</dd>
+                  <dd>{detail.release ? `v${detail.release}` : '—'}</dd>
                 </div>
                 <div>
                   <dt>Source</dt>
@@ -173,7 +179,7 @@ function EvidenceDrawer({ evidenceId, onClose, returnFocusRef }) {
                   <dd>{detail.classification}</dd>
                 </div>
                 <div>
-                  <dt>Sample hash</dt>
+                  <dt>Hash</dt>
                   <dd>
                     <code className="dp-code-inline">{detail.hash}</code>
                   </dd>
@@ -186,7 +192,7 @@ function EvidenceDrawer({ evidenceId, onClose, returnFocusRef }) {
                 )}
               </dl>
 
-              <h4>Sample ledger history</h4>
+              <h4>Ledger history</h4>
               <ul className="dp-ledger-list">
                 {(detail.history || []).map((entry, index) => (
                   <li key={index}>{entry}</li>
@@ -198,7 +204,7 @@ function EvidenceDrawer({ evidenceId, onClose, returnFocusRef }) {
 
         <div className="dp-drawer-footer">
           <p>
-            <small>All records, hashes and history shown are fictional.</small>
+            {detail && detail.isSample && (<small>This record is fictional sample data.</small>)}
           </p>
           <button
             type="button"

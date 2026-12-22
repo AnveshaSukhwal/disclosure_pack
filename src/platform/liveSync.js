@@ -17,7 +17,7 @@ import api, { route } from '@forge/api';
 import { cap } from '../capture.js';
 import { createCaptureRepository } from '../repo.js';
 import { createGapService } from '../gaps/service.js';
-import { facts as extractJiraFacts } from '../collectors/facts.js';
+import { extractJiraFacts } from '../collectors/facts.js';
 import { withRetry429 } from './asyncJobs.js';
 
 function sanitizeVersionSlug(name) {

@@ -9,6 +9,7 @@ import {
   getReleases,
   getSettings,
 } from '../api';
+import SyncPanel from '../SyncPanel';
 import BarChart from './BarChart';
 import BundleWizard from './BundleWizard';
 import EmptyState from './EmptyState';
@@ -232,7 +233,7 @@ function ProjectPageView({ demoMode = false }) {
         <main id="main-content" tabIndex={-1}>
           <h2>Release overview</h2>
           <WhyNowNote />
-
+<SyncPanel version={selectedRelease} onDone={refreshAll} />
 {/* Release selector yahan pehle se hoga */}
           <div className="dp-controls">
             <label htmlFor="release-select">

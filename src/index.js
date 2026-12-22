@@ -15,10 +15,9 @@ import {
   repo,
   requireActor,
   requireRole,
-  storageDriver,
 } from './platform/runtime.js';
 import { createLiveResolverBridge, resolveReleaseRef } from './platform/liveBridge.js';
-import { ensureLiveReleasesFromJira, runLiveInteractiveSync } from './platform/liveSync.js';
+import { ensureLiveReleasesFromJira } from './platform/liveSync.js';
 import { classificationCode, createFixtureControls, publicEvidence } from './m3.js';
 import {
   draftDisclosureIndex as m5DraftDisclosureIndex,
@@ -646,20 +645,26 @@ resolver.define('getEvidenceEngineResult', async ({ payload, context }) => {
 });
 
 resolver.define('triggerReleaseSync', async ({ payload, context }) => {
-  const caller = requireActor(context);
-  const jobId = randomUUID();
-  const summary = await runLiveInteractiveSync({ context, payload, repo, auditLogger });
-  const completedJob = {
-    jobId,
+  const storedSettings = await repo.getSettings();
+  const caller = await authorizeBackfill(context, storedSettings);
+  const releaseId = payload?.releaseId || `rel-${payload?.version || ''}`;
+  let release = await repo.getRelease(releaseId);
+  if (!release && context?.extension?.project?.key) {
+    // On a live Jira Project Page, auto-discover the project's real versions before syncing.
+    await ensureLiveReleasesFromJira({ context, repo, auditLogger });
+    release = await repo.getRelease(releaseId);
+  }
+  if (!release) throw new Error('Register the release and its scope in the repository before syncing.');
+  const idempotencyKey = `backfill:${releaseId}:${new Date().toISOString().slice(0, 13)}`;
+  const queued = await jobRunner.enqueue({
+    jobId: randomUUID(),
     jobType: ASYNC_JOB_TYPES.BACKFILL_RELEASE,
-    releaseId: summary.releaseId,
+    idempotencyKey,
+    releaseId,
     requestedBy: caller,
-    status: 'completed',
-    summary,
-    updatedAt: new Date().toISOString(),
-  };
-  await storageDriver.set(`job:${jobId}`, completedJob);
-  return { deduplicated: false, jobId, job: completedJob, summary };
+  });
+  // Expose jobId at top level as well so UI polling (SyncPanel) can read either shape.
+  return { ...queued, jobId: queued?.job?.jobId ?? null };
 });
 
 resolver.define('getJobStatus', async ({ payload, context }) => {

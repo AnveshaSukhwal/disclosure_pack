@@ -260,13 +260,17 @@ export async function runLiveInteractiveSync({ context, payload, repo, auditLogg
 
   // 2. Fetch real Confluence pages (from configured spaces or recent site pages).
   try {
+    const userApi = api.asUser();
+    if (typeof userApi.requestConfluence !== 'function') {
+      throw new Error('Confluence client unavailable in current runtime.');
+    }
     const spaces = (settings?.scopeRules?.includeConfluenceSpaces || []).filter(Boolean);
     const cql = spaces.length > 0
       ? `type = page AND space in (${spaces.map((s) => `"${s}"`).join(', ')}) order by lastmodified desc`
       : 'type = page order by lastmodified desc';
 
     const confRes = await withRetry429(() =>
-      api.asUser().requestConfluence(
+      userApi.requestConfluence(
         route`/wiki/rest/api/content/search?cql=${cql}&limit=20&expand=space,version,metadata.labels`
       )
     );

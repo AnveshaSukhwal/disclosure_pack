@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getEvidenceDetail } from '../api';
 
+import { releaseLabel } from '../releaseLabel';
 const FOCUSABLE_SELECTOR = [
   'button:not([disabled])',
   '[href]',

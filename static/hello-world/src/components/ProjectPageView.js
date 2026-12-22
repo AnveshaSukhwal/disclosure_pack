@@ -19,7 +19,7 @@ import GapsView from './GapsView';
 import HoldsView from './HoldsView';
 import LoadingState from './LoadingState';
 import OnboardingChecklist from './OnboardingChecklist';
-
+import { releaseLabel } from '../releaseLabel';
 const screens = ['Dashboard', 'Evidence', 'Gaps', 'Holds', 'Bundle'];
 
 const GAP_SEVERITY_COLORS = {
@@ -306,9 +306,17 @@ function ProjectPageView({ demoMode = false }) {
 
       {activeScreen === 'Evidence' && (
         <main id="main-content" tabIndex={-1}>
-          <h2>Evidence</h2>
-          <p>Sample records for release v{selectedRelease}.</p>
+<h2>Evidence</h2>
 
+{evidenceItems.some((item) => item.isSample) ? (
+  <p>
+    Some records for release {releaseLabel(selectedRelease)} are fictional demo data.
+  </p>
+) : (
+  <p>
+    Evidence records for release {releaseLabel(selectedRelease)}.
+  </p>
+)}
           <div className="dp-controls">
             <label htmlFor="source-filter">Filter by source: </label>
             <select
@@ -341,7 +349,7 @@ function ProjectPageView({ demoMode = false }) {
           ) : (
             <table>
               <caption>
-                Sample evidence records for release v{selectedRelease}
+                Sample evidence records for release {releaseLabel(selectedRelease)}
               </caption>
               <thead>
                 <tr>
@@ -386,9 +394,13 @@ function ProjectPageView({ demoMode = false }) {
             </table>
           )}
 
-          <p className="dp-mt-md">
-            <small>All records, hashes and history shown are fictional.</small>
-          </p>
+                    {evidenceItems.some((item) => item.isSample) && (
+            <p className="dp-mt-md">
+              <small>
+                Records marked as samples are fictional demo data.
+              </small>
+            </p>
+          )}
         </main>
       )}
 

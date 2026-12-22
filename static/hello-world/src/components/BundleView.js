@@ -195,6 +195,9 @@ function BundleView({ initialVersion, demoMode = false }) {
   const [activeArtifact, setActiveArtifact] = useState(null);
   const [releasesLoading, setReleasesLoading] = useState(true);
   const [releasesError, setReleasesError] = useState('');
+    const showingSamples =
+    Boolean(releaseSummary && releaseSummary.isSample) ||
+    evidenceItems.some((item) => item.isSample);
   const [reloadToken, setReloadToken] = useState(0);
   const mountedRef = useRef(true);
   const timersRef = useRef([]);

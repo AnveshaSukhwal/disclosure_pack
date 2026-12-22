@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { triggerReleaseSync, getJobStatus } from './api';
-
+import { releaseLabel } from './releaseLabel';
 const POLL_MS = 2000;
 const MAX_POLLS = 60; // about two minutes
 
@@ -121,7 +121,7 @@ export default function SyncPanel({ version, onDone }) {
       if (isSetupRequiredError(errMsg)) {
         setPhase('needs_setup');
         setMessage(
-          `Sync needs one-time admin setup before it can run for v${version}. The rest of Disclosure Pack continues to work.`
+          `Sync needs one-time admin setup before it can run for ${releaseLabel(version)}. The rest of Disclosure Pack continues to work.`
         );
       } else {
         setPhase('error');
@@ -134,7 +134,7 @@ export default function SyncPanel({ version, onDone }) {
     <section aria-labelledby="sync-heading">
       <h3 id="sync-heading">Evidence sync</h3>
       <p>
-        Collect evidence for v{version} from the Jira projects and Confluence
+        Collect evidence for {releaseLabel(version)} from the Jira projects and Confluence
         spaces configured in Settings. Anything not found in the evidence
         checked is reported as a potential gap.
       </p>

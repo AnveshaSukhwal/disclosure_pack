@@ -5,8 +5,7 @@ function DisclaimerFooter() {
     <footer className="dp-footer">
       <p>
         <small>
-          Records marked as samples are fictional demo data. Readiness tooling,
-          not legal advice.
+          Disclosure Pack brings Jira and Confluence evidence together for release review. Readiness tooling, not legal advice; findings support human review.
         </small>
       </p>
     </footer>

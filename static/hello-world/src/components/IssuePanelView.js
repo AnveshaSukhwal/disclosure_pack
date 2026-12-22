@@ -3,7 +3,7 @@ import { getIssueEvidenceStatus, updateIssueClassification } from '../api';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
 import LoadingState from './LoadingState';
-
+import { releaseLabel } from '../releaseLabel';
 const CLASSIFICATION_OPTIONS = [
   'None',
   'Protected, pending counsel',
@@ -145,9 +145,9 @@ function IssuePanelView({ context }) {
               </span>
               <span className="dp-muted">
                 {statusKey === 'hashed' &&
-                  ` — Collected in release v${statusData.release} with recorded hash`}
+                  ` — Collected in release ${releaseLabel(statusData.release)} with recorded hash`}
                 {statusKey === 'collected' &&
-                  ` — Collected in release v${statusData.release}; hash pending`}
+                  ` — Collected in release ${releaseLabel(statusData.release)}; hash pending`}
                 {statusKey === 'missing' &&
                   ' — Not found in the evidence checked'}
               </span>

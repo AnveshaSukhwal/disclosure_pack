@@ -8,7 +8,7 @@ import {
 } from '../api';
 import ErrorState from './ErrorState';
 import LoadingState from './LoadingState';
-
+import { releaseLabel } from '../releaseLabel'
 const WIZARD_STEPS = [
   { key: 'select_release', label: '1. Select release' },
   { key: 'preview', label: '2. Preview' },
@@ -96,7 +96,7 @@ function bundleWizardReducer(state, action) {
       return {
         ...state,
         step: 'generating',
-        progressMessage: `Collecting verified evidence for release v${state.selectedVersion}...`,
+        progressMessage: `Collecting verified evidence for ${releaseLabel(state.selectedVersion)}...`,
         progressPercent: 25,
         verification: null,
         errorMessage: '',
@@ -286,7 +286,7 @@ function BundleWizard({ initialVersion, demoMode = false }) {
       if (mountedRef.current) {
         dispatch({
           type: 'GENERATE_PROGRESS',
-          message: `Checking hashes and hold snapshots for v${state.selectedVersion}...`,
+          message: `Checking hashes and hold snapshots for ${releaseLabel(state.selectedVersion)}...`,
           percent: 60,
         });
       }
@@ -462,7 +462,7 @@ function BundleWizard({ initialVersion, demoMode = false }) {
       {state.step === 'preview' && state.previewSummary && (
         <div className="dp-stack">
           <h3 ref={stepHeadingRef} tabIndex={-1}>
-            Preview — release v{state.previewSummary.version}
+            Preview — release {releaseLabel(state.previewSummary.version)}
           </h3>
 
           {highGapsCount > 0 && (
@@ -511,7 +511,7 @@ function BundleWizard({ initialVersion, demoMode = false }) {
       {state.step === 'generating' && (
         <div className="dp-stack">
           <h3 ref={stepHeadingRef} tabIndex={-1}>
-            Generating bundle for v{state.selectedVersion}
+            Generating bundle for {releaseLabel(state.selectedVersion)}
           </h3>
           <div
             className="dp-progress-track"

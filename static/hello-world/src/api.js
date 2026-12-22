@@ -2,7 +2,7 @@ import {
   unwrapList, releaseArgs, filtersToContract, releaseToUi, evidenceToUi,
   gapToUi, holdToUi, holdInputToContract, bundleToUi, summaryToUi,
 } from './contractAdapters';
-
+import { registerReleases } from './releaseLabel';
 const isDevMode =
   process.env.REACT_APP_DEV_MODE === 'true' &&
   process.env.NODE_ENV !== 'production';
@@ -53,7 +53,9 @@ export async function openProductPath(path) {
 }
 
 export async function getReleases() {
-  return unwrapList(await call('getReleases')).map(releaseToUi);
+  const list = unwrapList(await call('getReleases')).map(releaseToUi);
+  registerReleases(list);
+  return list;
 }
 
 export async function getReleaseSummary(version) {

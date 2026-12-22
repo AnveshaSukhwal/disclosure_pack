@@ -10,7 +10,7 @@ import { GAP_RULE_LABELS } from '../contractConstants';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
 import LoadingState from './LoadingState';
-
+import { releaseLabel } from '../releaseLabel';
 const SEVERITY_OPTIONS = ['All', 'High', 'Medium', 'Low'];
 const STATUS_OPTIONS = ['All', 'Open', 'Acknowledged', 'Resolved'];
 
@@ -237,7 +237,7 @@ function GapsView({ version, onInspectEvidence, onSummaryRefresh }) {
   return (
     <main id="main-content" tabIndex={-1}>
       <h2>Evidence gaps</h2>
-      <p>Review potential gaps in the evidence collected for release v{version}.</p>
+      <p>Review potential gaps in the evidence collected for release {releaseLabel(version)}</p>
 
       <div className="dp-controls dp-controls--row">
         <div>
@@ -307,7 +307,7 @@ function GapsView({ version, onInspectEvidence, onSummaryRefresh }) {
         />
       ) : (
         <table>
-          <caption>Potential evidence gaps for release v{version}</caption>
+          <caption>Potential evidence gaps for release {releaseLabel(version)}</caption>
           <thead>
             <tr>
               <th scope="col">Severity</th>

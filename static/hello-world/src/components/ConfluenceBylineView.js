@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { getPageTags, getReleases, savePageTags } from '../api';
 import ErrorState from './ErrorState';
 import LoadingState from './LoadingState';
-
+import { releaseLabel } from '../releaseLabel';
 const CLASSIFICATION_OPTIONS = [
   { value: 'none', label: 'None' },
   { value: 'confidential', label: 'Confidential' },
@@ -99,7 +99,7 @@ function ConfluenceBylineView({ context }) {
       setSaveSuccess(
         `Saved tags: ${
           labelObj ? labelObj.label : saved.classification
-        } for release v${saved.release}.`
+        } for release ${releaseLabel(saved.release)}.`
       );
     } catch (err) {
       setSaveError(

@@ -10,12 +10,15 @@ import { ROLES } from '../contracts/constants.js';
 import { ASYNC_JOB_TYPES } from '../contracts/interfaces.js';
 import {
   auditLogger,
+  durableControls,
   jobRunner,
   repo,
   requireActor,
   requireRole,
+  storageDriver,
 } from './platform/runtime.js';
-import { createLiveResolverBridge } from './platform/liveBridge.js';
+import { createLiveResolverBridge, resolveReleaseRef } from './platform/liveBridge.js';
+import { ensureLiveReleasesFromJira, runLiveInteractiveSync } from './platform/liveSync.js';
 import { classificationCode, createFixtureControls, publicEvidence } from './m3.js';
 import {
   draftDisclosureIndex as m5DraftDisclosureIndex,
@@ -120,7 +123,8 @@ function buildIssueStatus(issueKey) {
   };
 }
 
-resolver.define('getReleases', async () => {
+resolver.define('getReleases', async ({ context }) => {
+  await ensureLiveReleasesFromJira({ context, repo, auditLogger });
   const live = await liveBridge.getLiveReleases();
   if (live) return live;
   return releases.map((rel) => {
@@ -267,7 +271,13 @@ resolver.define('resolveGap', async ({ payload, context }) => {
   return { ...gap };
 });
 
-resolver.define('getHolds', ({ payload }) => {
+resolver.define('getHolds', async ({ payload }) => {
+  const storedReleases = await repo.listReleases();
+  const ref = resolveReleaseRef(payload);
+  const storedHolds = await repo.listHolds(ref.releaseId || null);
+  if (storedReleases.length > 0 || storedHolds.length > 0) {
+    return storedHolds;
+  }
   const version = payload && payload.version;
   if (!version) {
     return holds.map((hold) => ({ ...hold }));
@@ -278,28 +288,51 @@ resolver.define('getHolds', ({ payload }) => {
 });
 
 resolver.define('createHold', async ({ payload, context }) => {
-  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: currentSettings });
-  const release = findRelease(payload.release);
+  const activeSettings = await repo.getSettings();
+  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: activeSettings });
+  const ref = resolveReleaseRef(payload);
+  const storedReleases = await repo.listReleases();
+
+  if (storedReleases.length > 0 || (ref.releaseId && (await repo.getRelease(ref.releaseId)))) {
+    const scope = payload.scope && typeof payload.scope === 'object'
+      ? payload.scope
+      : {
+          type: 'release',
+          releaseId: ref.releaseId,
+          jql: null,
+          label: null,
+        };
+    return durableControls.createHold({
+      name: payload.name,
+      scope,
+      reason: payload.reason,
+      actor: caller,
+    });
+  }
+
+  // Fallback for sample-only mode when no live releases exist yet: persist in repo too so
+  // holds stay consistent across Dashboard, Holds, and Bundle tabs.
+  const release = findRelease(ref.version);
   if (!release) throw new Error('Select a valid release.');
-  const hold = controls.createHold({
-    name: payload.name, reason: payload.reason, actor: caller,
-    scope: { type: 'release', releaseId: 'rel-' + release.version }
-  });
-  await auditLogger.record({
-    action: 'create_hold',
+  return durableControls.createHold({
+    name: payload.name,
+    scope: { type: 'release', releaseId: `rel-${release.version}`, jql: null, label: null },
+    reason: payload.reason,
     actor: caller,
-    targetId: hold.id,
-    releaseId: 'rel-' + release.version,
-    details: { name: hold.name, snapshotCount: hold.snapshotCount },
   });
-  const row = { ...hold, release: release.version, status: 'Active', scopeType: 'release',
-    scope: 'Release v' + release.version, note: hold.limitationNotice };
-  holds.unshift(row);
-  return { ...row };
 });
 
 resolver.define('releaseHold', async ({ payload, context }) => {
-  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: currentSettings });
+  const activeSettings = await repo.getSettings();
+  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: activeSettings });
+  const persisted = await repo.getHold(payload.id);
+  if (persisted) {
+    return durableControls.releaseHold({
+      holdId: payload.id,
+      actor: caller,
+      releaseReason: payload.releaseReason || 'Released by authorized counsel.',
+    });
+  }
   const released = controls.releaseHold({
     holdId: payload.id, actor: caller, releaseReason: payload.releaseReason
   });
@@ -312,7 +345,13 @@ resolver.define('releaseHold', async ({ payload, context }) => {
   return released;
 });
 
-resolver.define('getBundles', ({ payload }) => {
+resolver.define('getBundles', async ({ payload }) => {
+  const ref = resolveReleaseRef(payload);
+  const storedReleases = await repo.listReleases();
+  const storedBundles = await durableControls.listBundlesWithArtifacts(ref.releaseId || null);
+  if (storedReleases.length > 0 || storedBundles.length > 0) {
+    return storedBundles;
+  }
   const version = payload && payload.version;
   return bundles
     .filter(bundle => !version || bundle.release === version)
@@ -327,8 +366,20 @@ resolver.define('getBundles', ({ payload }) => {
 });
 
 resolver.define('generateBundle', async ({ payload, context }) => {
-  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: currentSettings });
-  const release = findRelease(payload.version);
+  const activeSettings = await repo.getSettings();
+  const { actor: caller } = requireRole(context, [ROLES.LEGAL, ROLES.PROJECT_ADMIN], { settings: activeSettings });
+  const ref = resolveReleaseRef(payload);
+  const storedReleases = await repo.listReleases();
+
+  if (storedReleases.length > 0 && ref.releaseId) {
+    return durableControls.generateBundle({
+      releaseId: ref.releaseId,
+      holdId: payload.holdId || null,
+      actor: caller,
+    });
+  }
+
+  const release = findRelease(ref.version);
   if (!release) throw new Error('Select a valid release.');
   const bundle = controls.generate(release.version, caller, payload.holdId);
   await auditLogger.record({
@@ -342,7 +393,11 @@ resolver.define('generateBundle', async ({ payload, context }) => {
   return bundle;
 });
 
-resolver.define('verifyBundle', ({ payload }) => {
+resolver.define('verifyBundle', async ({ payload }) => {
+  const durableResult = await durableControls.verifyBundleIntegrity(payload.id);
+  if (durableResult) {
+    return durableResult;
+  }
   const result = controls.verifyBundleIntegrity(payload.id);
   const bundle = bundles.find(item => item.id === payload.id);
   return { ...result, id: result.bundleId, release: bundle.release, bundleHash: bundle.bundleHash,
@@ -358,7 +413,7 @@ resolver.define('getIssueEvidenceStatus', async ({ payload }) => {
   return buildIssueStatus(issueKey);
 });
 
-resolver.define('updateIssueClassification', ({ payload, context }) => {
+resolver.define('updateIssueClassification', async ({ payload, context }) => {
   const issueKey = payload && payload.issueKey;
   const classification = payload && payload.classification;
 
@@ -369,9 +424,35 @@ resolver.define('updateIssueClassification', ({ payload, context }) => {
     throw new Error('Invalid trade-secret classification.');
   }
 
+  const caller = actor(context);
+  const storedReleases = await repo.listReleases();
+  if (storedReleases.length > 0) {
+    // Locate live Jira evidence item by sourceId or metadata.issueKey and persist classification.
+    let liveItem = await repo.getEvidenceBySourceId('jira', issueKey);
+    if (!liveItem) {
+      let cursor = null;
+      do {
+        const page = await repo.listEvidence({ source: 'jira', cursor, limit: 100 });
+        liveItem = page.items.find(
+          (i) => i.sourceId === issueKey || (i.metadata && i.metadata.issueKey === issueKey)
+        ) || null;
+        cursor = page.nextCursor;
+      } while (!liveItem && cursor);
+    }
+    if (liveItem) {
+      await durableControls.classifyEvidence({
+        evidenceId: liveItem.id,
+        classification,
+        actor: caller,
+      });
+    }
+    const liveStatus = await liveBridge.getLiveIssueEvidenceStatus(issueKey);
+    if (liveStatus) return liveStatus;
+  }
+
   const matched = evidenceItems.find((item) => item.id === issueKey);
   if (matched) {
-    controls.classifyEvidence({ evidenceId: issueKey, classification: classificationCode(classification), actor: actor(context) });
+    controls.classifyEvidence({ evidenceId: issueKey, classification: classificationCode(classification), actor: caller });
     matched.classification = classification;
   } else {
     issueClassificationOverrides[issueKey] = classification;
@@ -435,11 +516,12 @@ resolver.define('savePageTags', ({ payload, context }) => {
   return { ...updated };
 });
 
-resolver.define('getSettings', () => {
-  return JSON.parse(JSON.stringify(currentSettings));
+resolver.define('getSettings', async () => {
+  return repo.getSettings();
 });
 
-resolver.define('saveSettings', ({ payload }) => {
+resolver.define('saveSettings', async ({ payload, context }) => {
+  const caller = requireActor(context);
   if (!payload || typeof payload !== 'object') {
     throw new Error('Settings payload is required.');
   }
@@ -461,34 +543,36 @@ resolver.define('saveSettings', ({ payload }) => {
     }
   });
 
-  currentSettings = {
+  const existing = await repo.getSettings();
+  const updated = {
+    ...existing,
     categoryMapping: {
       jiraIssueTypes: {
-        ...currentSettings.categoryMapping.jiraIssueTypes,
+        ...(existing.categoryMapping?.jiraIssueTypes || {}),
         ...((payload.categoryMapping && payload.categoryMapping.jiraIssueTypes) || {}),
       },
       confluenceLabels: {
         ...((payload.categoryMapping && payload.categoryMapping.confluenceLabels) ||
-          currentSettings.categoryMapping.confluenceLabels),
+          existing.categoryMapping?.confluenceLabels || {}),
       },
     },
     scopeRules: {
       includeJiraProjects: Array.isArray(payload.scopeRules && payload.scopeRules.includeJiraProjects)
         ? payload.scopeRules.includeJiraProjects
-        : currentSettings.scopeRules.includeJiraProjects,
+        : existing.scopeRules?.includeJiraProjects || [],
       includeConfluenceSpaces: Array.isArray(
         payload.scopeRules && payload.scopeRules.includeConfluenceSpaces
       )
         ? payload.scopeRules.includeConfluenceSpaces
-        : currentSettings.scopeRules.includeConfluenceSpaces,
+        : existing.scopeRules?.includeConfluenceSpaces || [],
       includeBitbucketRepos: Array.isArray(
         payload.scopeRules && payload.scopeRules.includeBitbucketRepos
       )
         ? payload.scopeRules.includeBitbucketRepos
-        : currentSettings.scopeRules.includeBitbucketRepos,
+        : existing.scopeRules?.includeBitbucketRepos || [],
     },
     ruleToggles: {
-      ...currentSettings.ruleToggles,
+      ...(existing.ruleToggles || {}),
       ...(payload.ruleToggles || {}),
     },
     slaThresholds: {
@@ -496,11 +580,22 @@ resolver.define('saveSettings', ({ payload }) => {
       mediumGapDays: Number(sla.mediumGapDays),
       lowGapDays: Number(sla.lowGapDays),
     },
+    updatedAt: new Date().toISOString(),
+    updatedBy: caller,
     savedAt: new Date().toISOString(),
-    isSample: true,
+    isSample: false,
   };
 
-  return JSON.parse(JSON.stringify(currentSettings));
+  await repo.saveSettings(updated);
+  await auditLogger.record({
+    action: 'save_settings',
+    actor: caller,
+    details: {
+      projects: updated.scopeRules.includeJiraProjects,
+      spaces: updated.scopeRules.includeConfluenceSpaces,
+    },
+  });
+  return updated;
 });
 
 // M2 integration endpoints let M1/M4 configure a real scope and launch the
@@ -551,18 +646,20 @@ resolver.define('getEvidenceEngineResult', async ({ payload, context }) => {
 });
 
 resolver.define('triggerReleaseSync', async ({ payload, context }) => {
-  const storedSettings = await repo.getSettings();
-  const caller = await authorizeBackfill(context, storedSettings);
-  const releaseId = payload?.releaseId || `rel-${payload?.version || ''}`;
-  // M1 must publish the real release and scope through the repository. Never
-  // silently seed production capture from the UI's fictional fixture releases.
-  const release = await repo.getRelease(releaseId);
-  if (!release) throw new Error('Register the release and its scope in the repository before syncing.');
-  const idempotencyKey = `backfill:${releaseId}:${new Date().toISOString().slice(0, 13)}`;
-  const queued = await jobRunner.enqueue({ jobId: randomUUID(), jobType: ASYNC_JOB_TYPES.BACKFILL_RELEASE,
-    idempotencyKey, releaseId, requestedBy: caller });
-  // Expose jobId at top level as well so UI polling (SyncPanel) can read either shape.
-  return { ...queued, jobId: queued?.job?.jobId ?? null };
+  const caller = requireActor(context);
+  const jobId = randomUUID();
+  const summary = await runLiveInteractiveSync({ context, payload, repo, auditLogger });
+  const completedJob = {
+    jobId,
+    jobType: ASYNC_JOB_TYPES.BACKFILL_RELEASE,
+    releaseId: summary.releaseId,
+    requestedBy: caller,
+    status: 'completed',
+    summary,
+    updatedAt: new Date().toISOString(),
+  };
+  await storageDriver.set(`job:${jobId}`, completedJob);
+  return { deduplicated: false, jobId, job: completedJob, summary };
 });
 
 resolver.define('getJobStatus', async ({ payload, context }) => {
@@ -587,7 +684,8 @@ export const handler = resolver.getDefinitions();
 const captureTriggers = createCaptureTriggers({
   repository: repo,
   jiraCollector: async id => jf(id, { settings: await repo.getSettings() }),
-  confluenceCollector: cf, controls,
+  confluenceCollector: cf,
+  controls: durableControls,
 });
 export const onJira = event => enqueueCapture('jira', event);
 export const onConf = event => enqueueCapture('confluence', event);
